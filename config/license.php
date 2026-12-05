@@ -16,7 +16,7 @@ return [
     // Online License Server settings (lisensi.smartedugame.com / lisensi_renderloopnlive)
     'server_url' => rtrim((string) env('LICENSE_SERVER_URL', 'https://lisensi.smartedugame.com'), '/'),
     'product' => env('LICENSE_PRODUCT', 'aplikasisurat'),
-    'online_public_key' => env('LICENSE_ONLINE_PUBLIC_KEY', ''), // Base64 Ed25519 public key dari server lisensi
+    'online_public_key' => env('LICENSE_ONLINE_PUBLIC_KEY', 'niJaAt5w/xZ+qaUMwleeqrwe1/+9zkkoVEzDsucqcTI='), // Base64 Ed25519 public key dari server lisensi
     'online_state_file' => env('LICENSE_ONLINE_STATE_PATH', storage_path('app/license_online.json')),
     'revalidate_hours' => max(1, (int) env('LICENSE_REVALIDATE_HOURS', 6)),
     'http_timeout' => max(2, (int) env('LICENSE_HTTP_TIMEOUT', 6)),

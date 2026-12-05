@@ -45,7 +45,7 @@ LICENSE_ENFORCED=true
 LICENSE_ALLOW_LOCALHOST=false
 LICENSE_SERVER_URL=https://lisensi.smartedugame.com
 LICENSE_PRODUCT=aplikasisurat
-LICENSE_ONLINE_PUBLIC_KEY=<Base64 Ed25519 public key dari langkah 1>
+LICENSE_ONLINE_PUBLIC_KEY=niJaAt5w/xZ+qaUMwleeqrwe1/+9zkkoVEzDsucqcTI=
 LICENSE_REVALIDATE_HOURS=6
 ```
 
