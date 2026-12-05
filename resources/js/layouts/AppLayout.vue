@@ -37,19 +37,23 @@
                     <Smartphone class="w-3.5 h-3.5" />
                     <span>Preview Mode Mobile</span>
                 </button>
-                <div class="pt-1 flex items-center gap-2.5">
+                <router-link
+                    to="/profile"
+                    title="Edit Profil, Foto & Password"
+                    class="pt-1 flex items-center gap-2.5 p-1.5 -mx-1.5 rounded-xl hover:bg-sky-100/70 transition group"
+                >
                     <div class="w-8 h-8 rounded-full bg-sky-100 border border-sky-200 flex items-center justify-center text-sky-700 font-bold text-xs overflow-hidden shrink-0">
                         <img v-if="auth.user?.avatar_url" :src="auth.user.avatar_url" alt="Avatar" class="w-full h-full object-cover" />
                         <span v-else>{{ (auth.user?.name || 'U').slice(0, 2).toUpperCase() }}</span>
                     </div>
                     <div class="min-w-0 flex-1">
-                        <div class="text-xs font-semibold text-slate-900 truncate">{{ auth.user?.name }}</div>
+                        <div class="text-xs font-semibold text-slate-900 truncate group-hover:text-sky-700">{{ auth.user?.name }}</div>
                         <div class="text-[11px] text-slate-500 flex items-center justify-between mt-0.5">
                             <span class="truncate">{{ roleLabel }}</span>
-                            <span v-if="auth.user?.unit" class="font-mono text-sky-700 ml-1">{{ auth.user.unit.code }}</span>
+                            <span class="text-[10px] text-sky-600 font-semibold ml-1">Edit Profil</span>
                         </div>
                     </div>
-                </div>
+                </router-link>
                 <button
                     @click="handleLogout"
                     class="w-full py-1.5 px-3 rounded-lg bg-white border border-slate-200 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 text-xs font-medium text-slate-700 transition"
@@ -85,9 +89,17 @@
                             {{ branding.counts.unread_notifications }}
                         </span>
                     </router-link>
-                    <span class="px-3 py-1 rounded-full bg-sky-50 text-sky-700 border border-sky-200 text-xs font-semibold">
-                        {{ roleLabel }}
-                    </span>
+                    <router-link
+                        to="/profile"
+                        title="Edit Profil, Foto & Password"
+                        class="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-sky-50 text-sky-700 border border-sky-200 text-xs font-semibold hover:bg-sky-100 transition"
+                    >
+                        <span class="w-6 h-6 rounded-full bg-white border border-sky-200 overflow-hidden flex items-center justify-center text-[10px] font-bold">
+                            <img v-if="auth.user?.avatar_url" :src="auth.user.avatar_url" alt="Avatar" class="w-full h-full object-cover" />
+                            <span v-else>{{ (auth.user?.name || 'U').slice(0, 2).toUpperCase() }}</span>
+                        </span>
+                        <span>{{ auth.user?.name || roleLabel }}</span>
+                    </router-link>
                     <button
                         @click="handleLogout"
                         title="Keluar"
@@ -319,6 +331,7 @@ const menuItems = [
     { to: '/contacts', label: 'Kontak Eksternal', icon: BookUser, roles: ['super_admin', 'tu', 'sekretaris', 'unit_user'] },
     { to: '/reports', label: 'Laporan & Ekspor', icon: BarChart3, roles: ['super_admin', 'tu', 'sekretaris', 'pimpinan'] },
     { to: '/admin', label: 'Pengaturan & Logo', icon: Settings, roles: ['super_admin', 'pimpinan'] },
+    { to: '/profile', label: 'Profil & Ganti Password', icon: User, roles: ['super_admin', 'tu', 'sekretaris', 'pimpinan', 'unit_user'] },
 ];
 
 const visibleMenu = computed(() =>
