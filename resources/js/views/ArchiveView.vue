@@ -14,7 +14,7 @@
                         <Search class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                         <input
                             v-model="filters.search"
-                            @input="loadArchive"
+                            @input="resetPageAndLoad"
                             placeholder="Cari nomor, perihal, atau catatan..."
                             class="w-full pl-9 pr-3 py-2 border border-sky-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-sky-400"
                         />
@@ -27,7 +27,7 @@
                             <FolderOpen class="w-3 h-3 text-sky-500 shrink-0" />
                             <span class="truncate">Jenis</span>
                         </label>
-                        <select v-model="filters.type" @change="loadArchive" class="w-full px-2 py-2 border border-sky-200 bg-sky-50/40 rounded-xl text-xs font-medium text-slate-700">
+                        <select v-model="filters.type" @change="resetPageAndLoad" class="w-full px-2 py-2 border border-sky-200 bg-sky-50/40 rounded-xl text-xs font-medium text-slate-700">
                             <option value="">Semua</option>
                             <option value="incoming">Masuk</option>
                             <option value="outgoing">Keluar</option>
@@ -38,7 +38,7 @@
                             <Tag class="w-3 h-3 text-sky-500 shrink-0" />
                             <span class="truncate">Sifat</span>
                         </label>
-                        <select v-model="filters.priority" @change="loadArchive" class="w-full px-2 py-2 border border-sky-200 bg-sky-50/40 rounded-xl text-xs font-medium text-slate-700">
+                        <select v-model="filters.priority" @change="resetPageAndLoad" class="w-full px-2 py-2 border border-sky-200 bg-sky-50/40 rounded-xl text-xs font-medium text-slate-700">
                             <option value="">Semua</option>
                             <option value="biasa">Biasa</option>
                             <option value="penting">Penting</option>
@@ -147,6 +147,13 @@
                     </tbody>
                 </table>
             </div>
+
+            <PaginationBar
+                :meta="paginationMeta"
+                :per-page-options="[10, 15, 25, 50]"
+                @update:page="onPageChange"
+                @update:per-page="onPerPageChange"
+            />
         </div>
     </div>
 </template>
@@ -156,6 +163,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import api from '@/services/api';
 import { useAuthStore } from '@/stores/auth';
 import { useBrandingStore } from '@/stores/branding';
+import PaginationBar from '@/components/PaginationBar.vue';
 import { Search, FolderOpen, Tag, Clock } from 'lucide-vue-next';
 
 const auth = useAuthStore();
@@ -163,11 +171,29 @@ const branding = useBrandingStore();
 const isMobilePreview = computed(() => branding.uiMode === 'mobile');
 const canArchive = computed(() => ['super_admin', 'tu', 'pimpinan'].includes(auth.role));
 const items = ref([]);
-const filters = reactive({ search: '', type: '', priority: '', retention_status: '' });
+const paginationMeta = ref(null);
+const filters = reactive({ search: '', type: '', priority: '', retention_status: '', page: 1, per_page: 10 });
 
 const loadArchive = async () => {
     const { data } = await api.get('/archive', { params: filters });
     items.value = data.data;
+    paginationMeta.value = data;
+};
+
+const resetPageAndLoad = () => {
+    filters.page = 1;
+    return loadArchive();
+};
+
+const onPageChange = (page) => {
+    filters.page = page;
+    loadArchive();
+};
+
+const onPerPageChange = (perPage) => {
+    filters.per_page = perPage;
+    filters.page = 1;
+    loadArchive();
 };
 
 const archiveItem = async (id) => {

@@ -17,12 +17,12 @@
             <div class="flex flex-wrap gap-3 mb-4">
                 <input
                     v-model="search"
-                    @input="loadContacts"
+                    @input="resetPageAndLoad"
                     type="text"
                     placeholder="Cari nama, instansi, HP, email..."
                     class="flex-1 min-w-[220px] px-3 py-2 border border-slate-300 rounded-lg text-sm"
                 />
-                <select v-model="typeFilter" @change="loadContacts" class="px-3 py-2 border border-slate-300 rounded-lg text-sm">
+                <select v-model="typeFilter" @change="resetPageAndLoad" class="px-3 py-2 border border-slate-300 rounded-lg text-sm">
                     <option value="">Semua Tipe</option>
                     <option value="government">Pemerintah</option>
                     <option value="vendor">Vendor</option>
@@ -63,6 +63,13 @@
                     </tbody>
                 </table>
             </div>
+
+            <PaginationBar
+                :meta="paginationMeta"
+                :per-page-options="[10, 15, 25, 50]"
+                @update:page="onPageChange"
+                @update:per-page="onPerPageChange"
+            />
         </div>
 
         <div v-if="showModal" class="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
@@ -93,16 +100,39 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue';
 import api from '@/services/api';
+import PaginationBar from '@/components/PaginationBar.vue';
 
 const contacts = ref([]);
+const paginationMeta = ref(null);
 const search = ref('');
 const typeFilter = ref('');
+const page = ref(1);
+const perPage = ref(10);
 const showModal = ref(false);
 const form = reactive({ id: null, name: '', organization: '', phone: '', email: '', type: 'partner', address: '' });
 
 const loadContacts = async () => {
-    const { data } = await api.get('/contacts', { params: { search: search.value, type: typeFilter.value } });
+    const { data } = await api.get('/contacts', {
+        params: { paginate: 1, page: page.value, per_page: perPage.value, search: search.value, type: typeFilter.value },
+    });
     contacts.value = data.data;
+    paginationMeta.value = data;
+};
+
+const resetPageAndLoad = () => {
+    page.value = 1;
+    loadContacts();
+};
+
+const onPageChange = (nextPage) => {
+    page.value = nextPage;
+    loadContacts();
+};
+
+const onPerPageChange = (nextPerPage) => {
+    perPage.value = nextPerPage;
+    page.value = 1;
+    loadContacts();
 };
 
 const openModal = (item = null) => {

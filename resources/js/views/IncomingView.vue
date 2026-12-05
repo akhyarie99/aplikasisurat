@@ -64,6 +64,13 @@
                     </div>
                 </div>
             </div>
+
+            <PaginationBar
+                :meta="paginationMeta"
+                :per-page-options="[10, 15, 25, 50]"
+                @update:page="onPageChange"
+                @update:per-page="onPerPageChange"
+            />
         </div>
 
         <!-- Desktop Table View -->
@@ -85,19 +92,19 @@
             <div class="flex flex-wrap gap-3 mb-4">
                 <input
                     v-model="filters.search"
-                    @input="loadLetters"
+                    @input="resetPageAndLoad"
                     type="text"
                     placeholder="Cari No. Agenda, No. Surat, Perihal, Pengirim..."
                     class="flex-1 min-w-[220px] px-3 py-2 border border-slate-300 rounded-xl text-sm"
                 />
-                <select v-model="filters.priority" @change="loadLetters" class="px-3 py-2 border border-slate-300 rounded-xl text-sm">
+                <select v-model="filters.priority" @change="resetPageAndLoad" class="px-3 py-2 border border-slate-300 rounded-xl text-sm">
                     <option value="">Semua Sifat</option>
                     <option value="biasa">Biasa</option>
                     <option value="penting">Penting</option>
                     <option value="segera">Segera</option>
                     <option value="rahasia">Rahasia</option>
                 </select>
-                <select v-model="filters.status" @change="loadLetters" class="px-3 py-2 border border-slate-300 rounded-xl text-sm">
+                <select v-model="filters.status" @change="resetPageAndLoad" class="px-3 py-2 border border-slate-300 rounded-xl text-sm">
                     <option value="">Semua Status</option>
                     <option value="draft">Draft</option>
                     <option value="submitted_to_leader">Diajukan ke Pimpinan</option>
@@ -174,6 +181,13 @@
                     </tbody>
                 </table>
             </div>
+
+            <PaginationBar
+                :meta="paginationMeta"
+                :per-page-options="[10, 15, 25, 50]"
+                @update:page="onPageChange"
+                @update:per-page="onPerPageChange"
+            />
         </div>
 
         <!-- Form Modal -->
@@ -357,6 +371,7 @@ import { useBrandingStore } from '@/stores/branding';
 import MobileScannerModal from '@/components/MobileScannerModal.vue';
 import TrackingTimeline from '@/components/TrackingTimeline.vue';
 import DispositionFormModal from '@/components/DispositionFormModal.vue';
+import PaginationBar from '@/components/PaginationBar.vue';
 import { Mail, ChevronRight } from 'lucide-vue-next';
 
 const auth = useAuthStore();
@@ -367,12 +382,13 @@ const canCreate = computed(() => ['super_admin', 'tu', 'sekretaris'].includes(au
 const canDispose = computed(() => ['super_admin', 'pimpinan'].includes(auth.role));
 
 const letters = ref([]);
+const paginationMeta = ref(null);
 const units = ref([]);
 const contacts = ref([]);
 const leaders = ref([]);
 const classifications = ref([]);
 
-const filters = reactive({ search: '', priority: '', status: '' });
+const filters = reactive({ search: '', priority: '', status: '', page: 1, per_page: 10 });
 const showForm = ref(false);
 const showScanner = ref(false);
 const saving = ref(false);
@@ -425,6 +441,23 @@ const priorityClass = (p) => ({
 const loadLetters = async () => {
     const { data } = await api.get('/incoming', { params: filters });
     letters.value = data.data;
+    paginationMeta.value = data;
+};
+
+const resetPageAndLoad = () => {
+    filters.page = 1;
+    return loadLetters();
+};
+
+const onPageChange = (page) => {
+    filters.page = page;
+    loadLetters();
+};
+
+const onPerPageChange = (perPage) => {
+    filters.per_page = perPage;
+    filters.page = 1;
+    loadLetters();
 };
 
 const loadRefs = async () => {

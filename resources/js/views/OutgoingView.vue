@@ -16,6 +16,32 @@
                 </button>
             </div>
 
+            <!-- Filter Bar -->
+            <div class="flex flex-wrap gap-2.5 mb-4">
+                <input
+                    v-model="filters.search"
+                    @input="resetPageAndLoad"
+                    type="text"
+                    placeholder="Cari no. surat, agenda, atau perihal..."
+                    class="flex-1 min-w-[200px] px-3 py-2 border border-sky-200 rounded-xl text-xs bg-white focus:outline-none focus:ring-2 focus:ring-sky-400"
+                />
+                <select
+                    v-model="filters.status"
+                    @change="resetPageAndLoad"
+                    class="px-3 py-2 border border-sky-200 rounded-xl text-xs bg-white text-slate-700"
+                >
+                    <option value="">Semua Status</option>
+                    <option value="draft">Draft</option>
+                    <option value="review_atasan">Review Atasan</option>
+                    <option value="paraf_tu">Paraf TU</option>
+                    <option value="sign_pimpinan">TTD Pimpinan</option>
+                    <option value="approved">Approved</option>
+                    <option value="sent">Terkirim</option>
+                    <option value="rejected">Revisi / Ditolak</option>
+                    <option value="archived">Diarsipkan</option>
+                </select>
+            </div>
+
             <!-- Mobile Cards -->
             <div class="lg:hidden space-y-3">
                 <div v-for="item in letters" :key="item.id" class="border border-sky-100 rounded-2xl p-4 space-y-2.5 bg-white shadow-sm">
@@ -130,6 +156,13 @@
                     </tbody>
                 </table>
             </div>
+
+            <PaginationBar
+                :meta="paginationMeta"
+                :per-page-options="[10, 15, 25, 50]"
+                @update:page="onPageChange"
+                @update:per-page="onPerPageChange"
+            />
         </div>
 
         <!-- Create Modal -->
@@ -251,11 +284,14 @@ import { useRoute } from 'vue-router';
 import api from '@/services/api';
 import { useAuthStore } from '@/stores/auth';
 import MobileScannerModal from '@/components/MobileScannerModal.vue';
+import PaginationBar from '@/components/PaginationBar.vue';
 
 const auth = useAuthStore();
 const route = useRoute();
 
 const letters = ref([]);
+const paginationMeta = ref(null);
+const filters = reactive({ search: '', status: '', page: 1, per_page: 10 });
 const templates = ref([]);
 const contacts = ref([]);
 const showModal = ref(false);
@@ -275,9 +311,32 @@ const form = reactive({
     file: null,
 });
 
+const loadOutgoing = async () => {
+    const { data } = await api.get('/outgoing', { params: filters });
+    letters.value = data.data;
+    paginationMeta.value = data;
+};
+
+const resetPageAndLoad = () => {
+    filters.page = 1;
+    return loadOutgoing();
+};
+
+const onPageChange = (page) => {
+    filters.page = page;
+    loadOutgoing();
+};
+
+const onPerPageChange = (perPage) => {
+    filters.per_page = perPage;
+    filters.page = 1;
+    loadOutgoing();
+};
+
 const loadAll = async () => {
-    const [o, t, c] = await Promise.all([api.get('/outgoing'), api.get('/templates'), api.get('/contacts')]);
+    const [o, t, c] = await Promise.all([api.get('/outgoing', { params: filters }), api.get('/templates'), api.get('/contacts')]);
     letters.value = o.data.data;
+    paginationMeta.value = o.data;
     templates.value = t.data.data;
     contacts.value = c.data.data;
 };

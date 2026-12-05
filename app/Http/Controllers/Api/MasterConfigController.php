@@ -13,10 +13,25 @@ use Illuminate\Http\Request;
 
 class MasterConfigController extends Controller
 {
-    public function classifications(): JsonResponse
+    public function classifications(Request $request): JsonResponse
     {
+        $query = ClassificationCode::orderBy('code');
+
+        if ($search = trim((string) $request->query('search', ''))) {
+            $query->where(function ($q) use ($search) {
+                $q->where('code', 'like', "%{$search}%")
+                    ->orWhere('name', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->boolean('paginate') || $request->has('page')) {
+            $perPage = max(5, min(100, (int) $request->query('per_page', 10)));
+
+            return response()->json($query->paginate($perPage));
+        }
+
         return response()->json([
-            'data' => ClassificationCode::orderBy('code')->get(),
+            'data' => $query->get(),
         ]);
     }
 
@@ -148,7 +163,16 @@ class MasterConfigController extends Controller
         if ($action = $request->query('action')) {
             $query->where('action', 'like', "%{$action}%");
         }
+        if ($search = trim((string) $request->query('search', ''))) {
+            $query->where(function ($q) use ($search) {
+                $q->where('action', 'like', "%{$search}%")
+                    ->orWhere('ip_address', 'like', "%{$search}%")
+                    ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%"));
+            });
+        }
 
-        return response()->json($query->paginate(25));
+        $perPage = max(5, min(100, (int) $request->query('per_page', 15)));
+
+        return response()->json($query->paginate($perPage));
     }
 }

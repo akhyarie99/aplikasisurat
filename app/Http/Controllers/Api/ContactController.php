@@ -29,6 +29,12 @@ class ContactController extends Controller
             $query->where('type', $type);
         }
 
+        if ($request->boolean('paginate') || $request->has('page')) {
+            $perPage = max(5, min(100, (int) $request->query('per_page', 10)));
+
+            return response()->json($query->paginate($perPage));
+        }
+
         return response()->json(['data' => $query->get()]);
     }
 

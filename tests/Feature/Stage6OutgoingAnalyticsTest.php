@@ -176,8 +176,23 @@ class Stage6OutgoingAnalyticsTest extends TestCase
                 ],
             ]);
 
-        // Exports: JSON, PDF, XLSX, CSV
-        $this->actingAs($pimpinan)->getJson('/api/reports/agenda/export?report_type=agenda&format=json')->assertOk();
+        // Exports: JSON (paginated + filtered), PDF, XLSX, CSV
+        $this->actingAs($pimpinan)->getJson('/api/reports/agenda/export?report_type=agenda&format=json&per_page=5&page=1&type=incoming&priority=penting&search=Arsip%20Penting')
+            ->assertOk()
+            ->assertJsonPath('meta.per_page', 5)
+            ->assertJsonPath('meta.page', 1)
+            ->assertJsonPath('meta.total', 1);
+
+        $this->actingAs($tu)->getJson('/api/contacts?paginate=1&per_page=5&page=1')
+            ->assertOk()
+            ->assertJsonPath('per_page', 5)
+            ->assertJsonPath('current_page', 1);
+
+        $this->actingAs($tu)->getJson('/api/classifications?paginate=1&per_page=5&page=1')
+            ->assertOk()
+            ->assertJsonPath('per_page', 5)
+            ->assertJsonPath('current_page', 1);
+
         $this->actingAs($pimpinan)->get('/api/reports/agenda/export?report_type=sla&format=pdf')
             ->assertOk()
             ->assertHeader('content-type', 'application/pdf');

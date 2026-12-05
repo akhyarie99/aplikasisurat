@@ -35,8 +35,17 @@ class IntegrationController extends Controller
         if ($channel = $request->query('channel')) {
             $query->where('channel', $channel);
         }
+        if ($search = trim((string) $request->query('search', ''))) {
+            $query->where(function ($q) use ($search) {
+                $q->where('recipient', 'like', "%{$search}%")
+                    ->orWhere('event_type', 'like', "%{$search}%")
+                    ->orWhere('error_message', 'like', "%{$search}%");
+            });
+        }
 
-        return response()->json($query->paginate(25));
+        $perPage = max(5, min(100, (int) $request->query('per_page', 15)));
+
+        return response()->json($query->paginate($perPage));
     }
 
     public function retryNotification(NotificationLog $notificationLog): JsonResponse

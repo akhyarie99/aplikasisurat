@@ -22,3 +22,4 @@ yarn-error.log
 /storage/app/license_online.json
 *.private.pem
 .rnd
+/video-demo/

@@ -154,16 +154,31 @@ class AnalyticsReportController extends Controller
 
         [$title, $headers, $rows] = match ($reportType) {
             'sla' => $this->buildSlaReport($request),
-            'aging' => $this->buildAgingReport(),
-            'audit' => $this->buildSecretAuditReport(),
+            'aging' => $this->buildAgingReport($request),
+            'audit' => $this->buildSecretAuditReport($request),
             default => $this->buildAgendaReport($request),
         };
 
         if ($format === 'json') {
+            $total = count($rows);
+            $perPage = max(5, min(100, (int) $request->query('per_page', 10)));
+            $lastPage = max(1, (int) ceil($total / $perPage));
+            $page = max(1, min($lastPage, (int) $request->query('page', 1)));
+            $offset = ($page - 1) * $perPage;
+            $pagedRows = array_slice($rows, $offset, $perPage);
+
             return response()->json([
                 'title' => $title,
                 'headers' => $headers,
-                'rows' => $rows,
+                'rows' => array_values($pagedRows),
+                'meta' => [
+                    'total' => $total,
+                    'page' => $page,
+                    'per_page' => $perPage,
+                    'last_page' => $lastPage,
+                    'from' => $total > 0 ? $offset + 1 : 0,
+                    'to' => min($offset + $perPage, $total),
+                ],
             ]);
         }
 
@@ -227,6 +242,20 @@ class AnalyticsReportController extends Controller
         if ($type = $request->query('type')) {
             $query->where('type', $type);
         }
+        if ($priority = $request->query('priority')) {
+            $query->where('priority', $priority);
+        }
+        if ($status = $request->query('status')) {
+            $query->where('status', $status);
+        }
+        if ($search = trim((string) $request->query('search', ''))) {
+            $query->where(function ($q) use ($search) {
+                $q->where('agenda_number', 'like', "%{$search}%")
+                    ->orWhere('letter_number', 'like', "%{$search}%")
+                    ->orWhere('subject', 'like', "%{$search}%")
+                    ->orWhereHas('contact', fn ($c) => $c->where('name', 'like', "%{$search}%")->orWhere('organization', 'like', "%{$search}%"));
+            });
+        }
 
         $rows = $query->get()->map(fn ($c) => [
             $c->type === 'incoming' ? 'Masuk' : 'Keluar',
@@ -248,9 +277,23 @@ class AnalyticsReportController extends Controller
 
     protected function buildSlaReport(Request $request): array
     {
-        $units = Unit::all();
-        $rows = $units->map(function ($u) {
-            $all = Disposition::where('to_unit_id', $u->id)->get();
+        $unitsQuery = Unit::query()->orderBy('code');
+        if ($search = trim((string) $request->query('search', ''))) {
+            $unitsQuery->where(function ($q) use ($search) {
+                $q->where('code', 'like', "%{$search}%")->orWhere('name', 'like', "%{$search}%");
+            });
+        }
+
+        $rows = $unitsQuery->get()->map(function ($u) use ($request) {
+            $dispQuery = Disposition::where('to_unit_id', $u->id);
+            if ($from = $request->query('date_from')) {
+                $dispQuery->whereDate('created_at', '>=', $from);
+            }
+            if ($to = $request->query('date_to')) {
+                $dispQuery->whereDate('created_at', '<=', $to);
+            }
+
+            $all = $dispQuery->get();
             $completed = $all->where('status', Disposition::STATUS_COMPLETED);
             $onTime = $completed->filter(fn ($d) => $d->due_at && $d->completed_at && $d->completed_at->lte($d->due_at))->count();
             $escalations = (int) $all->sum('escalation_level');
@@ -273,14 +316,33 @@ class AnalyticsReportController extends Controller
         ];
     }
 
-    protected function buildAgingReport(): array
+    protected function buildAgingReport(Request $request): array
     {
-        $open = Correspondence::where('type', Correspondence::TYPE_INCOMING)
+        $query = Correspondence::where('type', Correspondence::TYPE_INCOMING)
             ->whereNotIn('status', [Correspondence::STATUS_COMPLETED, Correspondence::STATUS_ARCHIVED])
             ->with('contact')
-            ->get();
+            ->orderByDesc('id');
 
-        $rows = $open->map(function ($c) {
+        if ($from = $request->query('date_from')) {
+            $query->whereDate('created_at', '>=', $from);
+        }
+        if ($to = $request->query('date_to')) {
+            $query->whereDate('created_at', '<=', $to);
+        }
+        if ($priority = $request->query('priority')) {
+            $query->where('priority', $priority);
+        }
+        if ($status = $request->query('status')) {
+            $query->where('status', $status);
+        }
+        if ($search = trim((string) $request->query('search', ''))) {
+            $query->where(function ($q) use ($search) {
+                $q->where('agenda_number', 'like', "%{$search}%")
+                    ->orWhere('subject', 'like', "%{$search}%");
+            });
+        }
+
+        $rows = $query->get()->map(function ($c) {
             $ageDays = (int) Carbon::parse($c->created_at)->diffInDays(now());
             $bucket = match (true) {
                 $ageDays <= 3 => '0-3 hari',
@@ -305,18 +367,31 @@ class AnalyticsReportController extends Controller
         ];
     }
 
-    protected function buildSecretAuditReport(): array
+    protected function buildSecretAuditReport(Request $request): array
     {
         $secretIds = Correspondence::where('priority', Correspondence::PRIORITY_RAHASIA)->pluck('id');
 
-        $logs = AuditLog::with('user:id,name,role')
+        $query = AuditLog::with('user:id,name,role')
             ->where('auditable_type', Correspondence::class)
             ->whereIn('auditable_id', $secretIds)
             ->whereIn('action', ['document.signed_url_issued', 'document.downloaded', 'document.access_denied', 'correspondence.read_by_leader'])
-            ->orderByDesc('id')
-            ->get();
+            ->orderByDesc('id');
 
-        $rows = $logs->map(fn ($l) => [
+        if ($from = $request->query('date_from')) {
+            $query->whereDate('created_at', '>=', $from);
+        }
+        if ($to = $request->query('date_to')) {
+            $query->whereDate('created_at', '<=', $to);
+        }
+        if ($search = trim((string) $request->query('search', ''))) {
+            $query->where(function ($q) use ($search) {
+                $q->where('action', 'like', "%{$search}%")
+                    ->orWhere('ip_address', 'like', "%{$search}%")
+                    ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%")->orWhere('role', 'like', "%{$search}%"));
+            });
+        }
+
+        $rows = $query->get()->map(fn ($l) => [
             $l->created_at?->format('Y-m-d H:i:s') ?? '-',
             $l->user?->name ?: 'System',
             $l->user?->role ?: '-',

@@ -187,36 +187,71 @@
                 <input v-model.number="newClass.retention_inactive_years" type="number" placeholder="Inaktif (thn)" class="w-24 px-3 py-1.5 border rounded-lg text-xs" />
                 <button @click="createClassification" class="px-3 py-1.5 bg-indigo-600 text-white rounded-lg text-xs font-semibold">Tambah</button>
             </div>
-            <table class="w-full text-sm text-left">
-                <thead class="text-xs uppercase text-slate-500 bg-slate-50 border-y">
-                    <tr>
-                        <th class="py-2 px-3">Kode</th>
-                        <th class="py-2 px-3">Klasifikasi</th>
-                        <th class="py-2 px-3">Retensi Aktif</th>
-                        <th class="py-2 px-3">Retensi Inaktif</th>
-                        <th v-if="auth.isSuperAdmin" class="py-2 px-3 text-right">Aksi</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y">
-                    <tr v-for="c in classifications" :key="c.id">
-                        <td class="py-2 px-3 font-mono font-semibold">{{ c.code }}</td>
-                        <td class="py-2 px-3">{{ c.name }}</td>
-                        <td class="py-2 px-3">{{ c.retention_active_years }} tahun</td>
-                        <td class="py-2 px-3">{{ c.retention_inactive_years }} tahun</td>
-                        <td v-if="auth.isSuperAdmin" class="py-2 px-3 text-right space-x-2">
-                            <button @click="openEditClass(c)" class="text-xs text-sky-600 hover:underline">Edit</button>
-                            <button @click="deleteClassification(c)" class="text-xs text-rose-600 hover:underline">Hapus</button>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+            <div class="flex flex-wrap gap-2 items-center">
+                <input
+                    v-model="classFilters.search"
+                    @input="classFilters.page = 1; loadClassifications()"
+                    placeholder="Cari kode / nama klasifikasi..."
+                    class="flex-1 min-w-[200px] px-3 py-1.5 border border-sky-200 rounded-lg text-xs"
+                />
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left">
+                    <thead class="text-xs uppercase text-slate-500 bg-slate-50 border-y">
+                        <tr>
+                            <th class="py-2 px-3">Kode</th>
+                            <th class="py-2 px-3">Klasifikasi</th>
+                            <th class="py-2 px-3">Retensi Aktif</th>
+                            <th class="py-2 px-3">Retensi Inaktif</th>
+                            <th v-if="auth.isSuperAdmin" class="py-2 px-3 text-right">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y">
+                        <tr v-for="c in classifications" :key="c.id">
+                            <td class="py-2 px-3 font-mono font-semibold">{{ c.code }}</td>
+                            <td class="py-2 px-3">{{ c.name }}</td>
+                            <td class="py-2 px-3">{{ c.retention_active_years }} tahun</td>
+                            <td class="py-2 px-3">{{ c.retention_inactive_years }} tahun</td>
+                            <td v-if="auth.isSuperAdmin" class="py-2 px-3 text-right space-x-2">
+                                <button @click="openEditClass(c)" class="text-xs text-sky-600 hover:underline">Edit</button>
+                                <button @click="deleteClassification(c)" class="text-xs text-rose-600 hover:underline">Hapus</button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <PaginationBar
+                :meta="classMeta"
+                :per-page-options="[10, 15, 25, 50]"
+                @update:page="(p) => { classFilters.page = p; loadClassifications(); }"
+                @update:per-page="(pp) => { classFilters.per_page = pp; classFilters.page = 1; loadClassifications(); }"
+            />
         </div>
 
         <!-- Dead Letter Queue & Notification Logs -->
         <div v-if="activeTab === 'notifications' && auth.isSuperAdmin" class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
-            <div class="flex items-center justify-between">
+            <div class="flex flex-wrap items-center justify-between gap-2">
                 <h3 class="font-semibold text-slate-900">Log Notifikasi & Dead Letter Queue (DLQ)</h3>
                 <button @click="loadNotifications" class="px-3 py-1.5 bg-slate-100 rounded-lg text-xs font-medium">Muat Ulang</button>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <input
+                    v-model="notifFilters.search"
+                    @input="notifFilters.page = 1; loadNotifications()"
+                    placeholder="Cari tujuan, event, atau pesan error..."
+                    class="flex-1 min-w-[200px] px-3 py-1.5 border border-sky-200 rounded-lg text-xs"
+                />
+                <select v-model="notifFilters.channel" @change="notifFilters.page = 1; loadNotifications()" class="px-3 py-1.5 border border-sky-200 rounded-lg text-xs">
+                    <option value="">Semua Kanal</option>
+                    <option value="wa">WhatsApp</option>
+                    <option value="email">Email</option>
+                </select>
+                <select v-model="notifFilters.status" @change="notifFilters.page = 1; loadNotifications()" class="px-3 py-1.5 border border-sky-200 rounded-lg text-xs">
+                    <option value="">Semua Status</option>
+                    <option value="sent">Sent</option>
+                    <option value="queued">Queued</option>
+                    <option value="failed">Failed</option>
+                </select>
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-xs text-left">
@@ -261,6 +296,12 @@
                     </tbody>
                 </table>
             </div>
+            <PaginationBar
+                :meta="notifMeta"
+                :per-page-options="[10, 15, 25, 50]"
+                @update:page="(p) => { notifFilters.page = p; loadNotifications(); }"
+                @update:per-page="(pp) => { notifFilters.per_page = pp; notifFilters.page = 1; loadNotifications(); }"
+            />
         </div>
 
         <!-- License & Server Lock (Super Admin) -->
@@ -367,12 +408,20 @@
 
         <!-- Immutable Audit Logs -->
         <div v-if="activeTab === 'audit'" class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
-            <div class="flex items-center justify-between">
+            <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <h3 class="font-semibold text-slate-900">Immutable Audit Trail</h3>
                     <p class="text-xs text-slate-500">Log bersifat append-only (tidak dapat diubah atau dihapus oleh siapa pun termasuk Super Admin).</p>
                 </div>
-                <button @click="loadAuditLogs" class="px-3 py-1.5 bg-slate-100 rounded-lg text-xs font-medium">Refresh</button>
+                <div class="flex items-center gap-2">
+                    <input
+                        v-model="auditFilters.search"
+                        @input="auditFilters.page = 1; loadAuditLogs()"
+                        placeholder="Cari aktor, aksi, atau IP..."
+                        class="px-3 py-1.5 border border-sky-200 rounded-lg text-xs"
+                    />
+                    <button @click="loadAuditLogs" class="px-3 py-1.5 bg-slate-100 rounded-lg text-xs font-medium">Refresh</button>
+                </div>
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-xs text-left">
@@ -396,6 +445,12 @@
                     </tbody>
                 </table>
             </div>
+            <PaginationBar
+                :meta="auditMeta"
+                :per-page-options="[10, 15, 25, 50]"
+                @update:page="(p) => { auditFilters.page = p; loadAuditLogs(); }"
+                @update:per-page="(pp) => { auditFilters.per_page = pp; auditFilters.page = 1; loadAuditLogs(); }"
+            />
         </div>
         <!-- Edit Unit Modal -->
         <div v-if="editingUnit" class="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
@@ -509,6 +564,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import api from '@/services/api';
 import { useAuthStore } from '@/stores/auth';
 import { useBrandingStore } from '@/stores/branding';
+import PaginationBar from '@/components/PaginationBar.vue';
 
 const auth = useAuthStore();
 const branding = useBrandingStore();
@@ -562,8 +618,14 @@ const tabs = computed(() => {
 const units = ref([]);
 const users = ref([]);
 const classifications = ref([]);
+const classMeta = ref(null);
+const classFilters = reactive({ search: '', page: 1, per_page: 10 });
 const auditLogs = ref([]);
+const auditMeta = ref(null);
+const auditFilters = reactive({ search: '', page: 1, per_page: 15 });
 const notifications = ref([]);
+const notifMeta = ref(null);
+const notifFilters = reactive({ search: '', channel: '', status: '', page: 1, per_page: 15 });
 const waGroups = ref([]);
 const settings = reactive({});
 const savedNotice = ref('');
@@ -642,15 +704,21 @@ const deleteClassification = async (c) => {
 
 const formatDate = (val) => (val ? new Date(val).toLocaleString('id-ID') : '-');
 
+const loadClassifications = async () => {
+    const { data } = await api.get('/classifications', {
+        params: { paginate: 1, ...classFilters },
+    });
+    classifications.value = data.data;
+    classMeta.value = data;
+};
+
 const loadBase = async () => {
-    const [uRes, cRes, aRes] = await Promise.all([
+    const [uRes] = await Promise.all([
         api.get('/units'),
-        api.get('/classifications'),
-        api.get('/audit-logs'),
+        loadClassifications(),
+        loadAuditLogs(),
     ]);
     units.value = uRes.data.data;
-    classifications.value = cRes.data.data;
-    auditLogs.value = aRes.data.data;
 
     if (auth.isSuperAdmin) {
         await branding.fetchBranding();
@@ -736,16 +804,19 @@ const deactivateOnlineLicense = async () => {
 };
 
 const loadAuditLogs = async () => {
-    const { data } = await api.get('/audit-logs');
+    const { data } = await api.get('/audit-logs', { params: auditFilters });
     auditLogs.value = data.data;
+    auditMeta.value = data;
 };
 
 const loadNotifications = async () => {
     try {
-        const { data } = await api.get('/notifications/logs');
+        const { data } = await api.get('/notifications/logs', { params: notifFilters });
         notifications.value = data.data;
+        notifMeta.value = data;
     } catch {
         notifications.value = [];
+        notifMeta.value = null;
     }
 };
 

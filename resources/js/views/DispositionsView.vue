@@ -6,7 +6,7 @@
                     <h3 class="font-semibold text-slate-900">Disposisi & Pelacakan Follow-Up</h3>
                     <p class="text-xs text-slate-500">Terima disposisi, delegasikan berjenjang, perbarui progres, dan jadwalkan follow-up berikutnya.</p>
                 </div>
-                <select v-model="statusFilter" @change="loadDispositions" class="px-3 py-2 border border-slate-300 rounded-lg text-sm">
+                <select v-model="statusFilter" @change="resetPageAndLoad" class="px-3 py-2 border border-slate-300 rounded-lg text-sm">
                     <option value="">Semua Status</option>
                     <option value="pending">Pending</option>
                     <option value="acknowledged">Diterima</option>
@@ -104,6 +104,13 @@
                     </div>
                 </div>
             </div>
+
+            <PaginationBar
+                :meta="paginationMeta"
+                :per-page-options="[10, 15, 25, 50]"
+                @update:page="onPageChange"
+                @update:per-page="onPerPageChange"
+            />
         </div>
 
         <!-- Follow-Up Modal -->
@@ -154,12 +161,16 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import api from '@/services/api';
 import { useAuthStore } from '@/stores/auth';
 import DispositionFormModal from '@/components/DispositionFormModal.vue';
+import PaginationBar from '@/components/PaginationBar.vue';
 
 const auth = useAuthStore();
 const canVerify = computed(() => ['super_admin', 'pimpinan', 'tu'].includes(auth.role));
 
 const dispositions = ref([]);
+const paginationMeta = ref(null);
 const statusFilter = ref('');
+const page = ref(1);
+const perPage = ref(10);
 const followUpTarget = ref(null);
 const delegateTarget = ref(null);
 
@@ -174,8 +185,27 @@ const followForm = reactive({
 const formatDate = (val) => (val ? new Date(val).toLocaleString('id-ID') : '-');
 
 const loadDispositions = async () => {
-    const { data } = await api.get('/dispositions', { params: { status: statusFilter.value } });
+    const { data } = await api.get('/dispositions', {
+        params: { status: statusFilter.value, page: page.value, per_page: perPage.value },
+    });
     dispositions.value = data.data;
+    paginationMeta.value = data;
+};
+
+const resetPageAndLoad = () => {
+    page.value = 1;
+    loadDispositions();
+};
+
+const onPageChange = (nextPage) => {
+    page.value = nextPage;
+    loadDispositions();
+};
+
+const onPerPageChange = (nextPerPage) => {
+    perPage.value = nextPerPage;
+    page.value = 1;
+    loadDispositions();
 };
 
 const acknowledge = async (id) => {
