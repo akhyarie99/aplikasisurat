@@ -68,6 +68,16 @@ class DispositionController extends Controller
             return response()->json(['message' => 'User Unit hanya dapat membuat disposisi berjenjang dari tugasnya.'], 403);
         }
 
+        if (! empty($data['parent_disposition_id'])) {
+            $parentDisposition = Disposition::find($data['parent_disposition_id']);
+            if (! $parentDisposition || $parentDisposition->correspondence_id !== $correspondence->id) {
+                return response()->json(['message' => 'Disposisi induk tidak sesuai dengan surat terkait.'], 422);
+            }
+            if ($user->isUnitUser() && ! $this->canActOnDisposition($user, $parentDisposition)) {
+                return response()->json(['message' => 'Anda tidak berwenang mendelegasikan disposisi milik unit/pengguna lain.'], 403);
+            }
+        }
+
         $dueAt = ! empty($data['due_at']) ? Carbon::parse($data['due_at']) : null;
 
         $created = $this->service->createDispositions(

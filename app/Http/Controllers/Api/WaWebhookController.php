@@ -14,6 +14,9 @@ class WaWebhookController extends Controller
     public function handle(Request $request): JsonResponse
     {
         $secret = (string) config('correspondence.wa_crm.webhook_secret', '');
+        if ($secret === '' && app()->environment('production')) {
+            return response()->json(['message' => 'Webhook secret belum dikonfigurasi pada mode produksi.'], 403);
+        }
         if ($secret !== '') {
             $headerSecret = (string) $request->header('X-Webhook-Secret', '');
             $signature = (string) $request->header('X-Waresponder-Signature', '');

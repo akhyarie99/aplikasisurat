@@ -116,4 +116,54 @@ class SecurityAuditTest extends TestCase
         $res->assertHeader('X-Content-Type-Options', 'nosniff');
         $res->assertHeader('X-Frame-Options', 'SAMEORIGIN');
     }
+
+    public function test_nested_disposition_idor_and_confidential_outgoing_unit_isolation(): void
+    {
+        $this->seed(DemoDataSeeder::class);
+
+        $tu = User::where('email', 'tu@surat.local')->first();
+        $pimpinan = User::where('email', 'pimpinan@surat.local')->first();
+        $progUser = User::where('email', 'program@surat.local')->first();
+        $keuUser = User::where('email', 'keuangan@surat.local')->first();
+
+        $progColleague = User::create([
+            'name' => 'Rekan Program',
+            'email' => 'program2@surat.local',
+            'password' => bcrypt('password'),
+            'role' => User::ROLE_UNIT_USER,
+            'unit_id' => $progUser->unit_id,
+            'is_active' => true,
+        ]);
+
+        // 1. Nested disposition IDOR blocked: keuUser cannot spoof progUser's parent_disposition_id
+        $inRes = $this->actingAs($tu)->postJson('/api/incoming', [
+            'subject' => 'Surat Rahasia Uji IDOR Disposisi',
+            'priority' => 'rahasia',
+            'target_leader_id' => $pimpinan->id,
+        ])->assertCreated();
+        $inId = $inRes->json('data.id');
+        $this->actingAs($tu)->postJson("/api/incoming/{$inId}/submit")->assertOk();
+
+        $disp = $this->actingAs($pimpinan)->postJson("/api/incoming/{$inId}/dispositions", [
+            'targets' => [['to_unit_id' => $progUser->unit_id]],
+            'instruction_type' => 'Tindak Lanjuti',
+        ])->assertCreated();
+        $progDispId = $disp->json('data.0.id');
+
+        $this->actingAs($keuUser)->postJson("/api/incoming/{$inId}/dispositions", [
+            'targets' => [['to_user_id' => $keuUser->id]],
+            'instruction_type' => 'Tindak Lanjuti',
+            'parent_disposition_id' => $progDispId,
+        ])->assertStatus(403);
+
+        // 2. Confidential outgoing letter created by progUser cannot be read directly by unit colleague
+        $outRes = $this->actingAs($progUser)->postJson('/api/outgoing', [
+            'subject' => 'Surat Keluar Rahasia Unit',
+            'priority' => 'rahasia',
+        ])->assertCreated();
+        $outId = $outRes->json('data.id');
+
+        $this->actingAs($progUser)->getJson("/api/outgoing/{$outId}")->assertOk();
+        $this->actingAs($progColleague)->getJson("/api/outgoing/{$outId}")->assertStatus(403);
+    }
 }

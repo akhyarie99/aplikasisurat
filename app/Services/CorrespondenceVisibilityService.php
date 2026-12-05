@@ -51,7 +51,7 @@ class CorrespondenceVisibilityService
             return true;
         }
 
-        if ($user->unit_id && $correspondence->creator?->unit_id === $user->unit_id) {
+        if ($user->unit_id && ! $correspondence->isConfidential() && $correspondence->creator?->unit_id === $user->unit_id) {
             return true;
         }
 
