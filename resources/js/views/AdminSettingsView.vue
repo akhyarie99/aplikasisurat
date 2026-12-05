@@ -263,6 +263,108 @@
             </div>
         </div>
 
+        <!-- License & Server Lock (Super Admin) -->
+        <div v-if="activeTab === 'license' && auth.isSuperAdmin" class="bg-white rounded-2xl border border-sky-100 p-5 shadow-sm space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h3 class="font-semibold text-slate-900">Lisensi Domain &amp; Penguncian Server</h3>
+                    <p class="text-xs text-slate-500">
+                        <template v-if="licenseInfo?.driver === 'online'">
+                            Terhubung ke Server Lisensi Terpusat (<span class="font-mono text-sky-700">{{ licenseInfo.server_url }}</span>) dengan tanda tangan Ed25519.
+                        </template>
+                        <template v-else>
+                            Aplikasi dikunci dengan tanda tangan kriptografi RSA-2048 terhadap domain, IP, dan fingerprint server.
+                        </template>
+                    </p>
+                </div>
+                <span
+                    v-if="licenseInfo"
+                    :class="licenseInfo.valid ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'"
+                    class="px-3 py-1 rounded-full text-xs font-bold uppercase"
+                >
+                    {{ licenseInfo.valid ? 'LISENSI VALID' : 'LISENSI TIDAK VALID' }}
+                </span>
+            </div>
+
+            <div v-if="licenseInfo" class="grid sm:grid-cols-2 gap-3 text-xs bg-sky-50/70 border border-sky-100 rounded-2xl p-4">
+                <div><strong>Driver Lisensi:</strong> <span class="font-mono uppercase">{{ licenseInfo.driver || 'offline' }}</span> <span v-if="licenseInfo.product" class="text-slate-500">({{ licenseInfo.product }})</span></div>
+                <div><strong>Mode Penegakan:</strong> {{ licenseInfo.enforced ? 'Ketat (Production)' : 'Dev / Lokal' }}</div>
+                <div><strong>Domain Aktif:</strong> <span class="font-mono">{{ licenseInfo.current_host }}</span></div>
+                <div><strong>Hostname / IP Server:</strong> <span class="font-mono">{{ licenseInfo.server?.hostname }} ({{ licenseInfo.server?.server_ip }})</span></div>
+                <div class="sm:col-span-2"><strong>Keterangan:</strong> {{ licenseInfo.reason }}</div>
+                <div v-if="licenseInfo.server?.machine_id" class="sm:col-span-2">
+                    <strong>Machine ID (32-hex untuk Server Lisensi Online):</strong>
+                    <div class="mt-1 p-2 rounded-lg bg-white border border-sky-200 font-mono text-[11px] text-sky-700 break-all">
+                        {{ licenseInfo.server.machine_id }}
+                    </div>
+                </div>
+                <div class="sm:col-span-2">
+                    <strong>Server Fingerprint ID:</strong>
+                    <div class="mt-1 p-2 rounded-lg bg-white border border-sky-200 font-mono text-[11px] text-sky-700 break-all">
+                        {{ licenseInfo.server?.fingerprint }}
+                    </div>
+                </div>
+                <template v-if="licenseInfo.payload">
+                    <div><strong>Klien Terdaftar:</strong> {{ licenseInfo.payload.client }} <span v-if="licenseInfo.payload.public_id" class="font-mono text-slate-500">({{ licenseInfo.payload.public_id }})</span></div>
+                    <div><strong>Berlaku Hingga:</strong> {{ licenseInfo.payload.expires_at }} <span v-if="licenseInfo.payload.plan" class="uppercase text-sky-700 font-semibold">[{{ licenseInfo.payload.plan }}]</span></div>
+                    <div v-if="licenseInfo.payload.last_validated_at"><strong>Sinkron Terakhir:</strong> {{ licenseInfo.payload.last_validated_at }}</div>
+                    <div v-if="licenseInfo.payload.grace_until"><strong>Batas Grace Offline:</strong> {{ licenseInfo.payload.grace_until }}</div>
+                    <div class="sm:col-span-2"><strong>Domain Terdaftar:</strong> <span class="font-mono">{{ (licenseInfo.payload.allowed_domains || []).join(', ') || '*' }}</span></div>
+                </template>
+            </div>
+
+            <!-- Online Activation Form -->
+            <div v-if="licenseInfo?.driver === 'online'" class="space-y-3 text-sm border border-sky-100 rounded-2xl p-4 bg-slate-50/50">
+                <label class="block text-xs font-semibold text-slate-700">Aktivasi Online via License Key (<code>lisensi.smartedugame.com</code>)</label>
+                <input
+                    v-model="licenseKeyInput"
+                    type="text"
+                    placeholder="Contoh: LR-ABCD-EFGH-JKLM-NPQR"
+                    class="w-full px-3 py-2 border border-slate-200 rounded-xl font-mono text-xs uppercase bg-white"
+                />
+                <div class="flex flex-wrap items-center gap-2">
+                    <button
+                        @click="activateOnlineLicense"
+                        :disabled="licenseBusy || !licenseKeyInput.trim()"
+                        class="px-4 py-2 bg-sky-500 hover:bg-sky-600 disabled:opacity-50 text-white rounded-xl text-xs font-semibold"
+                    >
+                        {{ licenseBusy ? 'Memproses...' : 'Aktifkan Lisensi Online' }}
+                    </button>
+                    <button
+                        @click="syncOnlineLicense"
+                        :disabled="licenseBusy"
+                        class="px-3 py-2 bg-white hover:bg-sky-50 border border-sky-200 text-sky-700 rounded-xl text-xs font-semibold"
+                    >
+                        Sinkronkan Sekarang
+                    </button>
+                    <button
+                        v-if="licenseInfo?.payload"
+                        @click="deactivateOnlineLicense"
+                        :disabled="licenseBusy"
+                        class="px-3 py-2 bg-white hover:bg-rose-50 border border-rose-200 text-rose-600 rounded-xl text-xs font-semibold"
+                    >
+                        Lepas Aktivasi
+                    </button>
+                    <span v-if="licenseNotice" class="text-xs text-emerald-700 font-medium">{{ licenseNotice }}</span>
+                </div>
+            </div>
+
+            <!-- Offline License File Form -->
+            <div v-else class="space-y-2 text-sm">
+                <label class="block text-xs font-medium text-slate-600">Aktivasi / Perbarui File Lisensi (<code>license.key</code>)</label>
+                <div class="flex flex-wrap gap-2 items-center">
+                    <input type="file" accept=".key,.json,.txt" @change="onLicenseFile" class="text-xs" />
+                </div>
+                <textarea v-model="licenseText" rows="3" placeholder="Atau tempel isi file license.key JSON di sini..." class="w-full px-3 py-2 border rounded-xl font-mono text-xs"></textarea>
+                <div class="flex items-center gap-3">
+                    <button @click="activateLicense" class="px-4 py-2 bg-sky-500 hover:bg-sky-600 text-white rounded-xl text-xs font-semibold">
+                        Aktifkan Lisensi
+                    </button>
+                    <span v-if="licenseNotice" class="text-xs text-emerald-700 font-medium">{{ licenseNotice }}</span>
+                </div>
+            </div>
+        </div>
+
         <!-- Immutable Audit Logs -->
         <div v-if="activeTab === 'audit'" class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
             <div class="flex items-center justify-between">
@@ -450,6 +552,7 @@ const tabs = computed(() => {
         list.push({ id: 'users', label: 'Unit & Pengguna' });
         list.push({ id: 'settings', label: 'API WA & Sistem' });
         list.push({ id: 'notifications', label: 'DLQ & Log Notifikasi' });
+        list.push({ id: 'license', label: 'Lisensi Server' });
     }
     list.push({ id: 'classifications', label: 'Kode Klasifikasi' });
     list.push({ id: 'audit', label: 'Audit Trail' });
@@ -464,6 +567,11 @@ const notifications = ref([]);
 const waGroups = ref([]);
 const settings = reactive({});
 const savedNotice = ref('');
+const licenseInfo = ref(null);
+const licenseText = ref('');
+const licenseKeyInput = ref('');
+const licenseNotice = ref('');
+const licenseBusy = ref(false);
 
 const newUnit = reactive({ code: '', name: '' });
 const newUser = reactive({ name: '', email: '', phone: '', password: '', role: 'unit_user', unit_id: null });
@@ -548,10 +656,82 @@ const loadBase = async () => {
         await branding.fetchBranding();
         brandForm.org_name = branding.orgName;
         brandForm.org_tagline = branding.orgTagline;
-        const [usrRes, setRes] = await Promise.all([api.get('/users'), api.get('/settings')]);
+        const [usrRes, setRes, licRes] = await Promise.all([
+            api.get('/users'),
+            api.get('/settings'),
+            api.get('/license/status'),
+        ]);
         users.value = usrRes.data.data;
         Object.assign(settings, setRes.data.data);
+        licenseInfo.value = licRes.data.data;
         await loadNotifications();
+    }
+};
+
+const onLicenseFile = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    licenseText.value = await file.text();
+};
+
+const activateLicense = async () => {
+    try {
+        const { data } = await api.post('/license/activate', { license_content: licenseText.value });
+        licenseNotice.value = data.message;
+        const licRes = await api.get('/license/status');
+        licenseInfo.value = licRes.data.data;
+        setTimeout(() => (licenseNotice.value = ''), 3000);
+    } catch (e) {
+        alert(e.response?.data?.message || 'Gagal mengaktifkan lisensi.');
+    }
+};
+
+const activateOnlineLicense = async () => {
+    licenseBusy.value = true;
+    try {
+        const { data } = await api.post('/license/activate', { license_key: licenseKeyInput.value.trim() });
+        licenseNotice.value = data.message;
+        licenseKeyInput.value = '';
+        const licRes = await api.get('/license/status');
+        licenseInfo.value = licRes.data.data;
+        setTimeout(() => (licenseNotice.value = ''), 4000);
+    } catch (e) {
+        alert(e.response?.data?.message || 'Gagal mengaktifkan lisensi online.');
+    } finally {
+        licenseBusy.value = false;
+    }
+};
+
+const syncOnlineLicense = async () => {
+    licenseBusy.value = true;
+    try {
+        const { data } = await api.post('/license/sync');
+        licenseNotice.value = data.message;
+        const licRes = await api.get('/license/status');
+        licenseInfo.value = licRes.data.data;
+        setTimeout(() => (licenseNotice.value = ''), 4000);
+    } catch (e) {
+        alert(e.response?.data?.message || 'Gagal sinkronisasi lisensi.');
+        const licRes = await api.get('/license/status');
+        licenseInfo.value = licRes.data.data;
+    } finally {
+        licenseBusy.value = false;
+    }
+};
+
+const deactivateOnlineLicense = async () => {
+    if (!confirm('Lepas aktivasi lisensi dari domain/server ini? Setelah dilepas, aplikasi tidak bisa dipakai di domain ini sebelum diaktivasi ulang.')) return;
+    licenseBusy.value = true;
+    try {
+        const { data } = await api.post('/license/deactivate');
+        licenseNotice.value = data.message;
+        const licRes = await api.get('/license/status');
+        licenseInfo.value = licRes.data.data;
+        setTimeout(() => (licenseNotice.value = ''), 4000);
+    } catch (e) {
+        alert(e.response?.data?.message || 'Gagal melepas aktivasi lisensi.');
+    } finally {
+        licenseBusy.value = false;
     }
 };
 

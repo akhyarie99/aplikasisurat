@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\ContactController;
 use App\Http\Controllers\Api\DispositionController;
 use App\Http\Controllers\Api\IncomingLetterController;
 use App\Http\Controllers\Api\IntegrationController;
+use App\Http\Controllers\Api\LicenseController;
 use App\Http\Controllers\Api\MasterConfigController;
 use App\Http\Controllers\Api\OutgoingLetterController;
 use App\Http\Controllers\Api\UnitController;
@@ -120,5 +121,10 @@ Route::middleware(['auth:sanctum', 'magic.scope'])->group(function () {
         Route::get('/integrations/wa/groups', [IntegrationController::class, 'waGroups']);
         Route::get('/notifications/logs', [IntegrationController::class, 'notificationLogs']);
         Route::post('/notifications/logs/{notificationLog}/retry', [IntegrationController::class, 'retryNotification']);
+
+        Route::get('/license/status', [LicenseController::class, 'status']);
+        Route::post('/license/activate', [LicenseController::class, 'activate']);
+        Route::post('/license/sync', [LicenseController::class, 'sync']);
+        Route::post('/license/deactivate', [LicenseController::class, 'deactivate']);
     });
 });

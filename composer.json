@@ -11,6 +11,7 @@
         "laravel/framework": "^11.0",
         "laravel/sanctum": "^4.0",
         "laravel/tinker": "^2.9",
+        "paragonie/sodium_compat": "^2.6",
         "phpoffice/phpspreadsheet": "^5.12"
     },
     "require-dev": {

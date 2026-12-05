@@ -1,0 +1,423 @@
+diff --git a/app/Http/Controllers/Admin/LicenseController.php b/app/Http/Controllers/Admin/LicenseController.php
+index 2190fdd..ffbff4e 100644
+--- a/app/Http/Controllers/Admin/LicenseController.php
++++ b/app/Http/Controllers/Admin/LicenseController.php
+@@ -32,6 +32,7 @@ public function index(Request $request): Response
+ 
+         return Inertia::render('Admin/Licenses/Index', [
+             'licenses' => $query->orderByDesc('id')->paginate(20)->withQueryString(),
++            'plans' => Plan::where('is_active', true)->orderBy('product')->orderBy('sort_order')->get(['id', 'code', 'product', 'name', 'period', 'max_devices']),
+             'filters' => $request->only('q'),
+         ]);
+     }
+diff --git a/app/Http/Controllers/Admin/PlanController.php b/app/Http/Controllers/Admin/PlanController.php
+index 7b118f3..c23a293 100644
+--- a/app/Http/Controllers/Admin/PlanController.php
++++ b/app/Http/Controllers/Admin/PlanController.php
+@@ -71,8 +71,10 @@ public function destroy(Plan $plan, AdminAuditLogger $logger): RedirectResponse
+ 
+     private function validated(Request $request, ?int $ignoreId = null): array
+     {
+-        return $request->validate([
++        $allowedProducts = config('license.allowed_products', [config('license.product', 'looprender')]);
++        $data = $request->validate([
+             'code' => ['required', 'string', 'max:50', 'unique:plans,code' . ($ignoreId ? ",{$ignoreId}" : '')],
++            'product' => ['sometimes', 'string', 'in:' . implode(',', $allowedProducts)],
+             'name' => ['required', 'string', 'max:100'],
+             'tier' => ['required', 'string', 'max:50'],
+             'period' => ['required', 'string', 'in:trial,monthly,yearly,lifetime'],
+@@ -84,5 +86,11 @@ private function validated(Request $request, ?int $ignoreId = null): array
+         ], [
+             'sort_order.unique' => 'Urutan ini sudah dipakai paket lain. Pilih angka yang belum dipakai supaya urutan tampil di /beli jelas.',
+         ]);
++
++        if (!isset($data['product'])) {
++            $data['product'] = config('license.product', 'looprender');
++        }
++
++        return $data;
+     }
+ }
+diff --git a/app/Http/Controllers/Akun/DashboardController.php b/app/Http/Controllers/Akun/DashboardController.php
+index 2d22d0b..a64b740 100644
+--- a/app/Http/Controllers/Akun/DashboardController.php
++++ b/app/Http/Controllers/Akun/DashboardController.php
+@@ -22,12 +22,14 @@ public function index(PricingService $pricing): Response
+             ->get()
+             ->map(function ($license) use ($activePlans, $pricing) {
+                 $upgradeOptions = $activePlans
+-                    ->filter(fn ($p) => $p->id !== $license->plan_id && $p->price > $license->plan->price
++                    ->filter(fn ($p) => $p->product === $license->plan->product
++                        && $p->id !== $license->plan_id && $p->price > $license->plan->price
+                         && $license->plan->period !== 'lifetime')
+                     ->map(fn ($p) => ['plan_id' => $p->id, 'name' => $p->name, 'price' => $pricing->upgradePrice($license, $p)])
+                     ->values();
+                 $downgradeOptions = $activePlans
+-                    ->filter(fn ($p) => $p->id !== $license->plan_id && $p->price < $license->plan->price)
++                    ->filter(fn ($p) => $p->product === $license->plan->product
++                        && $p->id !== $license->plan_id && $p->price < $license->plan->price)
+                     ->map(fn ($p) => ['plan_id' => $p->id, 'name' => $p->name])
+                     ->values();
+ 
+diff --git a/app/Http/Controllers/Akun/DowngradeController.php b/app/Http/Controllers/Akun/DowngradeController.php
+index 85a41fa..1dd459a 100644
+--- a/app/Http/Controllers/Akun/DowngradeController.php
++++ b/app/Http/Controllers/Akun/DowngradeController.php
+@@ -21,7 +21,10 @@ public function store(Request $request, License $license): RedirectResponse
+         abort_unless($license->customer_id === Auth::guard('customer')->id(), 403);
+ 
+         $data = $request->validate(['plan_id' => ['required', 'exists:plans,id']]);
+-        $target = Plan::where('id', $data['plan_id'])->where('is_active', true)->firstOrFail();
++        $target = Plan::where('id', $data['plan_id'])
++            ->where('product', $license->plan->product)
++            ->where('is_active', true)
++            ->firstOrFail();
+ 
+         if ($target->price >= $license->plan->price) {
+             return back()->withErrors(['plan_id' => 'Paket tujuan harus lebih murah. Untuk paket yang lebih mahal, gunakan upgrade.']);
+diff --git a/app/Http/Controllers/Akun/UpgradeController.php b/app/Http/Controllers/Akun/UpgradeController.php
+index 0d29799..5d0e49e 100644
+--- a/app/Http/Controllers/Akun/UpgradeController.php
++++ b/app/Http/Controllers/Akun/UpgradeController.php
+@@ -31,7 +31,10 @@ public function store(
+             'plan_id' => ['required', 'exists:plans,id'],
+             'payment_method' => ['required', 'in:midtrans,manual'],
+         ]);
+-        $target = Plan::where('id', $data['plan_id'])->where('is_active', true)->firstOrFail();
++        $target = Plan::where('id', $data['plan_id'])
++            ->where('product', $license->plan->product)
++            ->where('is_active', true)
++            ->firstOrFail();
+ 
+         if ($target->id === $license->plan_id) {
+             return response()->json(['message' => 'Paket tujuan sama dengan paket sekarang.'], 422);
+diff --git a/app/Http/Controllers/Api/LicenseController.php b/app/Http/Controllers/Api/LicenseController.php
+index 16fc2b6..dda329f 100644
+--- a/app/Http/Controllers/Api/LicenseController.php
++++ b/app/Http/Controllers/Api/LicenseController.php
+@@ -26,13 +26,19 @@ public function __construct(private readonly LicenseSigner $signer)
+     public function activate(Request $request)
+     {
+         $mid = (string) $request->input('machine_id');
++        $product = (string) $request->input('product', config('license.product'));
+         $keyHash = License::hashKey((string) $request->input('license_key', ''));
+ 
+-        $license = License::where('key_hash', $keyHash)->first();
++        $license = License::with('plan')->where('key_hash', $keyHash)->first();
+         if (!$license) {
+             $this->logEvent(null, $mid, 'denied', ['reason' => 'invalid_key']);
+             throw new LicenseApiException('invalid_key', 404);
+         }
++        $licenseProduct = $license->plan?->product ?? config('license.product');
++        if ($licenseProduct !== $product) {
++            $this->logEvent($license->id, $mid, 'denied', ['reason' => 'wrong_product']);
++            throw new LicenseApiException('wrong_product', 403, 'Kunci lisensi ini bukan untuk produk tersebut.');
++        }
+         $this->assertUsable($license);
+ 
+         $activation = $license->activeActivations()->where('machine_id', $mid)->first();
+@@ -68,10 +74,14 @@ public function activate(Request $request)
+     public function validateToken(Request $request)
+     {
+         $mid = (string) $request->input('machine_id');
++        $product = (string) $request->input('product', config('license.product'));
+         $payload = $this->signer->verify((string) $request->input('token', ''));
+         if (!$payload || ($payload['mid'] ?? null) !== $mid) {
+             throw new LicenseApiException('wrong_machine', 401);
+         }
++        if (($payload['prod'] ?? null) !== $product) {
++            throw new LicenseApiException('wrong_product', 403);
++        }
+ 
+         if (($payload['plan'] ?? null) === 'trial') {
+             $trial = Trial::where('machine_id', $mid)->first();
+@@ -82,10 +92,13 @@ public function validateToken(Request $request)
+             return response()->json(['token' => $this->issueForTrial($trial)]);
+         }
+ 
+-        $license = License::where('public_id', $payload['lic'] ?? null)->first();
++        $license = License::with('plan')->where('public_id', $payload['lic'] ?? null)->first();
+         if (!$license) {
+             throw new LicenseApiException('invalid_key', 404);
+         }
++        if (($license->plan?->product ?? config('license.product')) !== $product) {
++            throw new LicenseApiException('wrong_product', 403);
++        }
+         $activation = $license->activeActivations()->where('machine_id', $mid)->first();
+         if (!$activation) {
+             throw new LicenseApiException('wrong_machine', 401);
+@@ -101,10 +114,14 @@ public function validateToken(Request $request)
+     public function deactivate(Request $request)
+     {
+         $mid = (string) $request->input('machine_id');
++        $product = (string) $request->input('product', config('license.product'));
+         $payload = $this->signer->verify((string) $request->input('token', ''));
+         if (!$payload || ($payload['mid'] ?? null) !== $mid) {
+             throw new LicenseApiException('wrong_machine', 401);
+         }
++        if (($payload['prod'] ?? null) !== $product) {
++            throw new LicenseApiException('wrong_product', 403);
++        }
+ 
+         if (($payload['plan'] ?? null) === 'trial') {
+             // Trial tidak punya "aktivasi" untuk dilepas -- selalu dianggap berhasil.
+@@ -129,6 +146,10 @@ public function deactivate(Request $request)
+ 
+     public function trial(Request $request)
+     {
++        if ($request->input('product') !== config('license.product')) {
++            throw new LicenseApiException('wrong_product', 403, 'Trial publik hanya tersedia untuk produk LoopRender.');
++        }
++
+         $mid = (string) $request->input('machine_id');
+         if (Trial::where('machine_id', $mid)->exists()) {
+             throw new LicenseApiException('trial_used', 409);
+@@ -170,15 +191,17 @@ private function uniqueMachineName(License $license, string $base): string
+     private function issueForLicense(License $license, Activation $activation): string
+     {
+         $now = time();
++        $product = $license->plan?->product ?? config('license.product');
+         // Satu-satunya tempat fitur di token ditambah PER-LISENSI (bukan cuma dari
+         // config statis per period) -- multi_channel add-on, lihat MultiChannelController.
+-        $feat = config('license.features')[$license->plan->period];
+-        if ($license->multi_channel_enabled) {
++        $productFeatures = config("license.product_features.{$product}.{$license->plan->period}");
++        $feat = $productFeatures ?? config('license.features')[$license->plan->period];
++        if ($product === config('license.product') && $license->multi_channel_enabled) {
+             $feat[] = 'multi_channel';
+         }
+         return $this->signer->issue([
+             'v' => 1,
+-            'prod' => config('license.product'),
++            'prod' => $product,
+             'lic' => $license->public_id,
+             'mid' => $activation->machine_id,
+             'plan' => $license->plan->period,
+diff --git a/app/Http/Controllers/LandingController.php b/app/Http/Controllers/LandingController.php
+index 1804ba3..fe6ca27 100644
+--- a/app/Http/Controllers/LandingController.php
++++ b/app/Http/Controllers/LandingController.php
+@@ -19,7 +19,7 @@ class LandingController extends Controller
+ 
+     public function index(): View
+     {
+-        $activePlans = Plan::where('is_active', true)->get();
++        $activePlans = Plan::where('product', 'looprender')->where('is_active', true)->get();
+         $cheapest = $activePlans->sortBy('price')->first();
+ 
+         return view('landing', [
+diff --git a/app/Http/Controllers/OrderController.php b/app/Http/Controllers/OrderController.php
+index fddbeb9..10262c8 100644
+--- a/app/Http/Controllers/OrderController.php
++++ b/app/Http/Controllers/OrderController.php
+@@ -25,7 +25,7 @@ class OrderController extends Controller
+     public function index(): Response
+     {
+         return Inertia::render('Beli/Index', [
+-            'plans' => Plan::where('is_active', true)->orderBy('sort_order')->get(),
++            'plans' => Plan::where('product', 'looprender')->where('is_active', true)->orderBy('sort_order')->get(),
+             'midtransClientKey' => config('services.midtrans.client_key'),
+             'midtransIsProduction' => (bool) config('services.midtrans.is_production'),
+         ]);
+@@ -41,7 +41,7 @@ public function store(Request $request, MidtransService $midtrans): JsonResponse
+             'payment_method' => ['required', 'in:midtrans,manual'],
+         ]);
+ 
+-        $plan = Plan::where('id', $data['plan_id'])->where('is_active', true)->firstOrFail();
++        $plan = Plan::where('id', $data['plan_id'])->where('product', 'looprender')->where('is_active', true)->firstOrFail();
+ 
+         $customer = Customer::firstOrCreate(
+             ['whatsapp' => $data['whatsapp']],
+diff --git a/app/Http/Middleware/ValidateLicenseRequest.php b/app/Http/Middleware/ValidateLicenseRequest.php
+index 5865190..56513b7 100644
+--- a/app/Http/Middleware/ValidateLicenseRequest.php
++++ b/app/Http/Middleware/ValidateLicenseRequest.php
+@@ -15,7 +15,8 @@ class ValidateLicenseRequest
+ {
+     public function handle(Request $request, Closure $next): Response
+     {
+-        if ($request->input('product') !== config('license.product')) {
++        $allowedProducts = config('license.allowed_products', [config('license.product')]);
++        if (!in_array($request->input('product'), $allowedProducts, true)) {
+             throw new LicenseApiException('wrong_product', 400);
+         }
+         if (!preg_match('/^[a-f0-9]{32}$/', (string) $request->input('machine_id', ''))) {
+diff --git a/app/Models/Plan.php b/app/Models/Plan.php
+index 8db25a2..a54c4c1 100644
+--- a/app/Models/Plan.php
++++ b/app/Models/Plan.php
+@@ -7,10 +7,14 @@
+ class Plan extends Model
+ {
+     protected $fillable = [
+-        'code', 'name', 'tier', 'period', 'max_devices', 'price',
++        'code', 'product', 'name', 'tier', 'period', 'max_devices', 'price',
+         'duration_days', 'sort_order', 'is_active',
+     ];
+ 
++    protected $attributes = [
++        'product' => 'looprender',
++    ];
++
+     protected function casts(): array
+     {
+         return [
+diff --git a/config/license.php b/config/license.php
+index f704908..586e7ee 100644
+--- a/config/license.php
++++ b/config/license.php
+@@ -7,6 +7,7 @@
+ 
+ return [
+     'product' => 'looprender',
++    'allowed_products' => ['looprender', 'aplikasisurat'],
+     'secret' => env('LICENSE_SECRET'),
+     'key_id' => env('LICENSE_KEY_ID', 'k1'),
+     'offline_grace_days' => (int) env('LICENSE_OFFLINE_GRACE_DAYS', 7),
+@@ -20,4 +21,13 @@
+         'yearly' => ['render', 'render_4k', 'live', 'schedule', 'notify', 'upload', 'visualizer', 'updates'],
+         'lifetime' => ['render', 'render_4k', 'live', 'schedule', 'notify', 'upload', 'visualizer', 'updates'],
+     ],
++
++    'product_features' => [
++        'aplikasisurat' => [
++            'trial' => ['correspondence'],
++            'monthly' => ['correspondence', 'whatsapp', 'archive', 'updates'],
++            'yearly' => ['correspondence', 'whatsapp', 'archive', 'updates'],
++            'lifetime' => ['correspondence', 'whatsapp', 'archive', 'updates'],
++        ],
++    ],
+ ];
+diff --git a/database/migrations/2026_12_05_000001_add_product_to_plans_table.php b/database/migrations/2026_12_05_000001_add_product_to_plans_table.php
+new file mode 100644
+index 0000000..1897f5c
+--- /dev/null
++++ b/database/migrations/2026_12_05_000001_add_product_to_plans_table.php
+@@ -0,0 +1,22 @@
++<?php
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\Schema;
++
++return new class extends Migration
++{
++    public function up(): void
++    {
++        Schema::table('plans', function (Blueprint $table) {
++            $table->string('product', 50)->default('looprender')->after('code')->index();
++        });
++    }
++
++    public function down(): void
++    {
++        Schema::table('plans', function (Blueprint $table) {
++            $table->dropColumn('product');
++        });
++    }
++};
+diff --git a/resources/js/Pages/Admin/Licenses/Index.vue b/resources/js/Pages/Admin/Licenses/Index.vue
+index 62b1c48..0db6dc0 100644
+--- a/resources/js/Pages/Admin/Licenses/Index.vue
++++ b/resources/js/Pages/Admin/Licenses/Index.vue
+@@ -5,6 +5,7 @@ import AdminLayout from '@/Layouts/AdminLayout.vue';
+ 
+ const props = defineProps({
+     licenses: { type: Object, required: true },
++    plans: { type: Array, default: () => [] },
+     filters: { type: Object, required: true },
+ });
+ 
+@@ -41,8 +42,12 @@ function usageBadge(license) {
+ 
+         <form v-if="showCreate" @submit.prevent="submitCreate" class="mt-4 flex flex-wrap items-end gap-2 rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
+             <div>
+-                <label class="block text-xs font-medium text-slate-500">ID Paket</label>
+-                <input v-model="createForm.plan_id" type="number" class="mt-1 w-24 rounded-lg border-slate-300 text-sm shadow-sm">
++                <label class="block text-xs font-medium text-slate-500">Paket</label>
++                <select v-if="plans.length" v-model="createForm.plan_id" class="mt-1 rounded-lg border-slate-300 text-sm shadow-sm">
++                    <option value="">-- Pilih Paket --</option>
++                    <option v-for="p in plans" :key="p.id" :value="p.id">[{{ p.product || 'looprender' }}] {{ p.name }}</option>
++                </select>
++                <input v-else v-model="createForm.plan_id" type="number" class="mt-1 w-24 rounded-lg border-slate-300 text-sm shadow-sm">
+             </div>
+             <div>
+                 <label class="block text-xs font-medium text-slate-500">Nama Pembeli</label>
+@@ -76,7 +81,10 @@ function usageBadge(license) {
+                         @click="router.visit(`/admin/licenses/${license.id}`)">
+                         <td class="px-4 py-2 font-mono text-slate-800">{{ license.public_id }} (…{{ license.key_last4 }})</td>
+                         <td>{{ license.customer?.name }}</td>
+-                        <td>{{ license.plan?.name }}</td>
++                        <td>
++                            <span v-if="license.plan?.product && license.plan.product !== 'looprender'" class="mr-1 rounded bg-sky-100 px-1.5 py-0.5 font-mono text-[11px] text-sky-700">{{ license.plan.product }}</span>
++                            {{ license.plan?.name }}
++                        </td>
+                         <td>
+                             <span class="rounded-full px-2 py-0.5 text-xs font-semibold" :class="license.status === 'active' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'">
+                                 {{ license.status }}
+diff --git a/resources/js/Pages/Admin/Plans/Index.vue b/resources/js/Pages/Admin/Plans/Index.vue
+index 4bf1477..45f066e 100644
+--- a/resources/js/Pages/Admin/Plans/Index.vue
++++ b/resources/js/Pages/Admin/Plans/Index.vue
+@@ -14,7 +14,7 @@ const LANDING_PC_OPTIONS = [1, 3, 5];
+ 
+ const showCreate = ref(false);
+ const createForm = useForm({
+-    code: '', name: '', tier: 'personal', period: 'monthly', max_devices: 1,
++    code: '', product: 'looprender', name: '', tier: 'personal', period: 'monthly', max_devices: 1,
+     price: 0, duration_days: 30, sort_order: props.nextSortOrder, is_active: true,
+ });
+ const editingId = ref(null);
+@@ -64,6 +64,9 @@ function formatRupiah(amount) {
+  * baru menang). Fungsi ini meniru logika itu supaya statusnya terlihat jelas di sini juga.
+  */
+ function landingStatus(plan) {
++    if (plan.product && plan.product !== 'looprender') {
++        return { label: `Produk ${plan.product} (khusus admin/API)`, ok: false };
++    }
+     if (!plan.is_active) {
+         return { label: 'Tidak tampil (nonaktif)', ok: false };
+     }
+@@ -101,6 +104,13 @@ function landingStatus(plan) {
+ 
+         <form v-if="showCreate" @submit.prevent="submitCreate" class="mt-4 rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
++                <div>
++                    <label class="block text-xs font-medium text-slate-500">Produk</label>
++                    <select v-model="createForm.product" class="mt-1 block w-full rounded-lg border-slate-300 text-sm shadow-sm">
++                        <option value="looprender">looprender (Default / Storefront)</option>
++                        <option value="aplikasisurat">aplikasisurat (E-Correspondence)</option>
++                    </select>
++                </div>
+                 <div>
+                     <label class="block text-xs font-medium text-slate-500">Kode paket (unik)</label>
+                     <input v-model="createForm.code" placeholder="mis. yearly-3pc" class="mt-1 block w-full rounded-lg border-slate-300 text-sm shadow-sm">
+@@ -183,7 +193,10 @@ function landingStatus(plan) {
+                             </td>
+                         </template>
+                         <template v-else>
+-                            <td class="px-4 py-2 font-medium text-slate-800">{{ plan.name }}</td>
++                            <td class="px-4 py-2 font-medium text-slate-800">
++                                <span class="mr-1.5 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-600">{{ plan.product || 'looprender' }}</span>
++                                {{ plan.name }}
++                            </td>
+                             <td>{{ periodLabel[plan.period] || plan.period }}</td>
+                             <td>{{ plan.max_devices }}</td>
+                             <td>{{ formatRupiah(plan.price) }}</td>
+diff --git a/routes/console.php b/routes/console.php
+index 03f5234..7be64af 100644
+--- a/routes/console.php
++++ b/routes/console.php
+@@ -15,6 +15,12 @@
+     ->daily()
+     ->name('prune-notify-events');
+ 
++use App\Services\LicenseSigner;
++
++Artisan::command('license:public-key', function () {
++    $this->line(app(LicenseSigner::class)->publicKeyB64());
++})->purpose('Tampilkan public key Ed25519 (LICENSE_ONLINE_PUBLIC_KEY) dalam format Base64');
++
+ // Batch 7: pengingat perpanjangan H-7/H-3/H-0, kadaluwarsa order pending, backup mingguan.
+ Schedule::command('license:send-renewal-reminders')->dailyAt('08:00');
+ Schedule::command('order:expire-stale-pending')->daily();
