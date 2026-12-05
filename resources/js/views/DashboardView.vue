@@ -38,6 +38,24 @@
                 </div>
             </div>
 
+            <!-- Mobile Latest Numbers Strip -->
+            <div v-if="latestNumbers" class="bg-white rounded-2xl border border-sky-100 p-3.5 shadow-sm grid grid-cols-2 gap-3 text-xs">
+                <router-link to="/outgoing" class="block">
+                    <div class="text-[10px] font-semibold uppercase text-slate-400">Keluar Terakhir</div>
+                    <div class="font-mono font-bold text-sky-700 truncate mt-0.5">
+                        {{ latestNumbers.outgoing?.latest_letter?.number || latestNumbers.outgoing?.last_formatted || '-' }}
+                    </div>
+                    <div class="text-[10px] text-slate-500 truncate">Next: {{ latestNumbers.outgoing?.next_preview }}</div>
+                </router-link>
+                <router-link to="/incoming" class="block border-l border-slate-100 pl-3">
+                    <div class="text-[10px] font-semibold uppercase text-slate-400">Masuk Terakhir</div>
+                    <div class="font-mono font-bold text-emerald-700 truncate mt-0.5">
+                        {{ latestNumbers.incoming?.latest_letter?.number || latestNumbers.incoming?.last_formatted || '-' }}
+                    </div>
+                    <div class="text-[10px] text-slate-500 truncate">Next: {{ latestNumbers.incoming?.next_preview }}</div>
+                </router-link>
+            </div>
+
             <!-- Compact Live KPI Strip -->
             <div v-if="stats" class="grid grid-cols-2 gap-3">
                 <div class="bg-white rounded-2xl border border-sky-100 p-3.5 shadow-sm">
@@ -59,6 +77,43 @@
             <div v-if="loading" class="text-sm text-slate-500 py-8 text-center">Memuat metrik analitik...</div>
 
             <template v-else-if="stats">
+                <!-- Latest Letter Number Tracker Bar -->
+                <div v-if="latestNumbers" class="grid sm:grid-cols-2 gap-4">
+                    <div class="bg-white rounded-2xl border border-sky-100 p-4 shadow-sm flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Surat Keluar Terakhir Dibuat</div>
+                            <div class="font-mono text-base font-bold text-sky-700 mt-0.5 truncate">
+                                {{ latestNumbers.outgoing?.latest_letter?.number || latestNumbers.outgoing?.last_formatted || 'Belum terbit bulan ini' }}
+                            </div>
+                            <div v-if="latestNumbers.outgoing?.latest_letter" class="text-[11px] text-slate-500 truncate mt-0.5">
+                                {{ latestNumbers.outgoing.latest_letter.subject }} · Ke: {{ latestNumbers.outgoing.latest_letter.recipient }}
+                            </div>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <div class="text-[10px] text-slate-400">Berikutnya</div>
+                            <div class="font-mono text-xs font-semibold text-slate-800">{{ latestNumbers.outgoing?.next_preview }}</div>
+                            <router-link to="/outgoing" class="text-[11px] text-sky-600 font-semibold hover:underline">Buka →</router-link>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl border border-emerald-100 p-4 shadow-sm flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Agenda Surat Masuk Terakhir</div>
+                            <div class="font-mono text-base font-bold text-emerald-700 mt-0.5 truncate">
+                                {{ latestNumbers.incoming?.latest_letter?.number || latestNumbers.incoming?.last_formatted || 'Belum terbit bulan ini' }}
+                            </div>
+                            <div v-if="latestNumbers.incoming?.latest_letter" class="text-[11px] text-slate-500 truncate mt-0.5">
+                                {{ latestNumbers.incoming.latest_letter.subject }} · Dari: {{ latestNumbers.incoming.latest_letter.recipient }}
+                            </div>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <div class="text-[10px] text-slate-400">Berikutnya</div>
+                            <div class="font-mono text-xs font-semibold text-slate-800">{{ latestNumbers.incoming?.next_preview }}</div>
+                            <router-link to="/incoming" class="text-[11px] text-emerald-600 font-semibold hover:underline">Buka →</router-link>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- KPI Cards -->
                 <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     <div class="bg-white rounded-2xl border border-sky-100 p-4 shadow-sm">
@@ -102,6 +157,129 @@
                     </div>
                 </div>
 
+                <!-- Multi-Horizon Letter Traffic (Harian / Mingguan / Bulanan / Tahunan) -->
+                <div v-if="traffic" class="bg-white rounded-2xl border border-sky-100 p-5 shadow-sm space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h3 class="font-semibold text-slate-900 text-sm">Analitik Lalu-Lintas Surat Masuk &amp; Keluar</h3>
+                            <p class="text-xs text-slate-500">Pantau volume surat harian, mingguan, bulanan, hingga tahunan.</p>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5 bg-sky-50/70 p-1 rounded-xl border border-sky-100">
+                            <button
+                                v-for="p in trafficPeriods"
+                                :key="p.id"
+                                @click="changeTrafficPeriod(p.id)"
+                                :class="[
+                                    'px-3 py-1 rounded-lg text-xs font-semibold transition',
+                                    trafficFilters.period === p.id
+                                        ? 'bg-sky-500 text-white shadow-sm'
+                                        : 'text-slate-600 hover:text-slate-900',
+                                ]"
+                            >
+                                {{ p.label }}
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                        <button
+                            v-for="snap in [
+                                { key: 'today', label: 'Hari Ini', period: 'daily', scope: 'today' },
+                                { key: 'this_week', label: 'Minggu Ini', period: 'weekly', scope: 'week' },
+                                { key: 'this_month', label: 'Bulan Ini', period: 'monthly', scope: 'month' },
+                                { key: 'this_year', label: 'Tahun Ini', period: 'yearly', scope: 'year' },
+                            ]"
+                            :key="snap.key"
+                            type="button"
+                            @click="selectTrafficView(snap.period, snap.scope)"
+                            :class="[
+                                'rounded-xl border p-3 text-xs text-left transition cursor-pointer',
+                                trafficFilters.destination_scope === snap.scope
+                                    ? 'border-sky-400 bg-sky-50 ring-2 ring-sky-200'
+                                    : 'border-sky-100 bg-sky-50/40 hover:border-sky-300',
+                            ]"
+                        >
+                            <div class="font-semibold text-slate-600">{{ snap.label }}</div>
+                            <div class="mt-1.5 flex items-center justify-between">
+                                <span class="text-sky-700 font-bold">{{ traffic.snapshots[snap.key].incoming }} Masuk</span>
+                                <span class="text-emerald-700 font-bold">{{ traffic.snapshots[snap.key].outgoing }} Keluar</span>
+                            </div>
+                        </button>
+                    </div>
+
+                    <div class="h-64">
+                        <Bar :data="trafficChartData" :options="chartOptions" />
+                    </div>
+                </div>
+
+                <!-- Outgoing Destinations Breakdown ("Keluar ke Mana Saja") -->
+                <div v-if="traffic" class="bg-white rounded-2xl border border-sky-100 p-5 shadow-sm space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h3 class="font-semibold text-slate-900 text-sm">Rekap Tujuan Surat Keluar (Keluar ke Mana Saja)</h3>
+                            <p class="text-xs text-slate-500">Daftar instansi/penerima surat keluar beserta nomor surat dan perihal terakhir.</p>
+                        </div>
+                        <div class="flex flex-wrap gap-2 items-center">
+                            <input
+                                v-model="trafficFilters.destination_search"
+                                @input="trafficFilters.page = 1; loadTraffic()"
+                                type="text"
+                                placeholder="Cari instansi, nomor, perihal..."
+                                class="px-3 py-1.5 border border-sky-200 rounded-xl text-xs bg-white"
+                            />
+                            <select
+                                v-model="trafficFilters.destination_scope"
+                                @change="trafficFilters.page = 1; loadTraffic()"
+                                class="px-3 py-1.5 border border-sky-200 rounded-xl text-xs bg-white text-slate-700"
+                            >
+                                <option value="all">Semua Waktu</option>
+                                <option value="today">Hari Ini</option>
+                                <option value="week">Minggu Ini</option>
+                                <option value="month">Bulan Ini</option>
+                                <option value="year">Tahun Ini</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs text-left">
+                            <thead class="uppercase text-slate-500 bg-sky-50/70 border-y border-sky-100">
+                                <tr>
+                                    <th class="py-2.5 px-3">Tujuan / Instansi Penerima</th>
+                                    <th class="py-2.5 px-3 text-center">Total Surat Keluar</th>
+                                    <th class="py-2.5 px-3 text-center">Approved / Terkirim</th>
+                                    <th class="py-2.5 px-3">No. Surat Terakhir</th>
+                                    <th class="py-2.5 px-3">Perihal Terakhir</th>
+                                    <th class="py-2.5 px-3">Tanggal</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                <tr v-if="!traffic.outgoing_destinations.data.length">
+                                    <td colspan="6" class="py-6 text-center text-slate-400">Belum ada surat keluar pada rentang ini.</td>
+                                </tr>
+                                <tr v-for="dest in traffic.outgoing_destinations.data" :key="dest.destination_key" class="hover:bg-sky-50/30">
+                                    <td class="py-2.5 px-3 font-medium text-slate-900">
+                                        <div>{{ dest.destination_name }}</div>
+                                        <div v-if="dest.contact_person" class="text-[11px] text-slate-400">UP: {{ dest.contact_person }}</div>
+                                    </td>
+                                    <td class="py-2.5 px-3 text-center font-bold text-sky-700">{{ dest.total_letters }}</td>
+                                    <td class="py-2.5 px-3 text-center font-semibold text-emerald-700">{{ dest.approved_or_sent }}</td>
+                                    <td class="py-2.5 px-3 font-mono font-semibold text-slate-800">{{ dest.latest_letter_number }}</td>
+                                    <td class="py-2.5 px-3 max-w-xs truncate text-slate-700">{{ dest.latest_subject }}</td>
+                                    <td class="py-2.5 px-3 whitespace-nowrap text-slate-500">{{ formatDate(dest.latest_date) }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <PaginationBar
+                        :meta="traffic.outgoing_destinations"
+                        :per-page-options="[5, 10, 20, 50]"
+                        @update:page="(p) => { trafficFilters.page = p; loadTraffic(); }"
+                        @update:per-page="(pp) => { trafficFilters.per_page = pp; trafficFilters.page = 1; loadTraffic(); }"
+                    />
+                </div>
+
                 <!-- Priority & Notification Delivery -->
                 <div class="grid lg:grid-cols-2 gap-6">
                     <div class="bg-white rounded-2xl border border-sky-100 p-5 shadow-sm">
@@ -133,12 +311,13 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import { Bar } from 'vue-chartjs';
 import { Chart as ChartJS, Title, Tooltip, Legend, BarElement, CategoryScale, LinearScale } from 'chart.js';
 import api from '@/services/api';
 import { useAuthStore } from '@/stores/auth';
 import { useBrandingStore } from '@/stores/branding';
+import PaginationBar from '@/components/PaginationBar.vue';
 import { Mail, Send, Archive, GitBranch, Radar, Settings, Sparkles } from 'lucide-vue-next';
 
 ChartJS.register(Title, Tooltip, Legend, BarElement, CategoryScale, LinearScale);
@@ -148,7 +327,67 @@ const branding = useBrandingStore();
 const isMobilePreview = computed(() => branding.uiMode === 'mobile');
 
 const stats = ref(null);
+const traffic = ref(null);
+const latestNumbers = ref(null);
 const loading = ref(true);
+
+const trafficPeriods = [
+    { id: 'daily', label: 'Harian (14 Hari)' },
+    { id: 'weekly', label: 'Mingguan (12 Mgg)' },
+    { id: 'monthly', label: 'Bulanan (12 Bln)' },
+    { id: 'yearly', label: 'Tahunan (5 Thn)' },
+];
+
+const trafficFilters = reactive({
+    period: 'monthly',
+    destination_scope: 'all',
+    destination_search: '',
+    page: 1,
+    per_page: 5,
+});
+
+const trafficChartData = computed(() => {
+    const rows = traffic.value?.series || [];
+    return {
+        labels: rows.map((r) => r.label),
+        datasets: [
+            { label: 'Surat Masuk', backgroundColor: '#0ea5e9', data: rows.map((r) => r.incoming) },
+            { label: 'Surat Keluar', backgroundColor: '#10b981', data: rows.map((r) => r.outgoing) },
+        ],
+    };
+});
+
+const formatDate = (val) => (val ? new Date(val).toLocaleDateString('id-ID') : '-');
+
+const loadTraffic = async () => {
+    try {
+        const { data } = await api.get('/analytics/traffic', { params: trafficFilters });
+        traffic.value = data.data;
+    } catch {
+        // non-analytics roles skip
+    }
+};
+
+const periodScopeMap = {
+    daily: 'today',
+    weekly: 'week',
+    monthly: 'month',
+    yearly: 'year',
+};
+
+const changeTrafficPeriod = (periodId) => {
+    trafficFilters.period = periodId;
+    trafficFilters.destination_scope = periodScopeMap[periodId] || 'all';
+    trafficFilters.page = 1;
+    loadTraffic();
+};
+
+const selectTrafficView = (periodId, scopeId) => {
+    trafficFilters.period = periodId;
+    trafficFilters.destination_scope = scopeId;
+    trafficFilters.page = 1;
+    loadTraffic();
+};
 
 const quickMenus = computed(() => [
     { to: '/incoming', label: 'Surat Masuk', icon: Mail, bg: 'bg-sky-100', fg: 'text-sky-600', badge: branding.counts.unread_incoming || 0 },
@@ -196,8 +435,13 @@ const workloadChartData = computed(() => {
 
 onMounted(async () => {
     try {
-        const { data } = await api.get('/analytics/dashboard');
-        stats.value = data.data;
+        const [dashRes, seqRes] = await Promise.all([
+            api.get('/analytics/dashboard'),
+            api.get('/agenda-numbers/status').catch(() => ({ data: { data: null } })),
+            loadTraffic(),
+        ]);
+        stats.value = dashRes.data.data;
+        latestNumbers.value = seqRes.data?.data || null;
     } finally {
         loading.value = false;
     }

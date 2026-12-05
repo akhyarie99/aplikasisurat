@@ -23,14 +23,15 @@ class AnalyticsReportController extends Controller
     public function dashboard(): JsonResponse
     {
         $tz = config('correspondence.quiet_hours.timezone', 'Asia/Jakarta');
+        $dbTz = config('app.timezone', 'UTC');
         $now = now($tz);
 
-        $data = Cache::remember('analytics.dashboard.summary', 60, function () use ($now) {
-            $monthStart = $now->copy()->startOfMonth()->utc();
-            $lastMonthStart = $now->copy()->subMonthNoOverflow()->startOfMonth()->utc();
-            $lastMonthEnd = $now->copy()->subMonthNoOverflow()->endOfMonth()->utc();
-            $todayStart = $now->copy()->startOfDay()->utc();
-            $todayEnd = $now->copy()->endOfDay()->utc();
+        $data = Cache::remember('analytics.dashboard.summary', 60, function () use ($now, $dbTz) {
+            $monthStart = $now->copy()->startOfMonth()->timezone($dbTz);
+            $lastMonthStart = $now->copy()->subMonthNoOverflow()->startOfMonth()->timezone($dbTz);
+            $lastMonthEnd = $now->copy()->subMonthNoOverflow()->endOfMonth()->timezone($dbTz);
+            $todayStart = $now->copy()->startOfDay()->timezone($dbTz);
+            $todayEnd = $now->copy()->endOfDay()->timezone($dbTz);
 
             $incomingThisMonth = Correspondence::where('type', Correspondence::TYPE_INCOMING)
                 ->where('created_at', '>=', $monthStart)->count();
@@ -78,8 +79,8 @@ class AnalyticsReportController extends Controller
             $trend = [];
             for ($i = 5; $i >= 0; $i--) {
                 $m = $now->copy()->subMonthsNoOverflow($i);
-                $mStart = $m->copy()->startOfMonth()->utc();
-                $mEnd = $m->copy()->endOfMonth()->utc();
+                $mStart = $m->copy()->startOfMonth()->timezone($dbTz);
+                $mEnd = $m->copy()->endOfMonth()->timezone($dbTz);
                 $inMonth = $completedDispositions->filter(fn ($d) => $d->completed_at->between($mStart, $mEnd));
                 $onTime = $inMonth->filter(fn ($d) => $d->completed_at->lte($d->due_at))->count();
                 $late = $inMonth->count() - $onTime;
@@ -141,6 +142,162 @@ class AnalyticsReportController extends Controller
         });
 
         return response()->json(['data' => $data]);
+    }
+
+    public function traffic(Request $request): JsonResponse
+    {
+        $tz = config('correspondence.quiet_hours.timezone', 'Asia/Jakarta');
+        $dbTz = config('app.timezone', 'UTC');
+        $now = now($tz);
+
+        $period = in_array($request->query('period'), ['daily', 'weekly', 'monthly', 'yearly'], true)
+            ? $request->query('period')
+            : 'monthly';
+
+        $scope = in_array($request->query('destination_scope'), ['today', 'week', 'month', 'year', 'all'], true)
+            ? $request->query('destination_scope')
+            : 'all';
+
+        // 1. Multi-horizon snapshots (Today, Week, Month, Year) converted to DB storage timezone
+        $ranges = [
+            'today' => [$now->copy()->startOfDay()->timezone($dbTz), $now->copy()->endOfDay()->timezone($dbTz)],
+            'this_week' => [$now->copy()->startOfWeek()->timezone($dbTz), $now->copy()->endOfWeek()->timezone($dbTz)],
+            'this_month' => [$now->copy()->startOfMonth()->timezone($dbTz), $now->copy()->endOfMonth()->timezone($dbTz)],
+            'this_year' => [$now->copy()->startOfYear()->timezone($dbTz), $now->copy()->endOfYear()->timezone($dbTz)],
+        ];
+
+        $snapshots = [];
+        foreach ($ranges as $key => [$start, $end]) {
+            $snapshots[$key] = [
+                'incoming' => Correspondence::where('type', Correspondence::TYPE_INCOMING)
+                    ->whereBetween('created_at', [$start, $end])->count(),
+                'outgoing' => Correspondence::where('type', Correspondence::TYPE_OUTGOING)
+                    ->whereBetween('created_at', [$start, $end])->count(),
+            ];
+        }
+
+        // 2. Time-series buckets for chosen period
+        $series = [];
+        if ($period === 'daily') {
+            for ($i = 13; $i >= 0; $i--) {
+                $day = $now->copy()->subDays($i);
+                $start = $day->copy()->startOfDay()->timezone($dbTz);
+                $end = $day->copy()->endOfDay()->timezone($dbTz);
+                $series[] = [
+                    'label' => $day->format('d/m'),
+                    'incoming' => Correspondence::where('type', Correspondence::TYPE_INCOMING)->whereBetween('created_at', [$start, $end])->count(),
+                    'outgoing' => Correspondence::where('type', Correspondence::TYPE_OUTGOING)->whereBetween('created_at', [$start, $end])->count(),
+                ];
+            }
+        } elseif ($period === 'weekly') {
+            for ($i = 11; $i >= 0; $i--) {
+                $wk = $now->copy()->subWeeks($i);
+                $start = $wk->copy()->startOfWeek()->timezone($dbTz);
+                $end = $wk->copy()->endOfWeek()->timezone($dbTz);
+                $series[] = [
+                    'label' => 'Mgg ' . $wk->copy()->startOfWeek()->format('d/m'),
+                    'incoming' => Correspondence::where('type', Correspondence::TYPE_INCOMING)->whereBetween('created_at', [$start, $end])->count(),
+                    'outgoing' => Correspondence::where('type', Correspondence::TYPE_OUTGOING)->whereBetween('created_at', [$start, $end])->count(),
+                ];
+            }
+        } elseif ($period === 'monthly') {
+            for ($i = 11; $i >= 0; $i--) {
+                $m = $now->copy()->subMonthsNoOverflow($i);
+                $start = $m->copy()->startOfMonth()->timezone($dbTz);
+                $end = $m->copy()->endOfMonth()->timezone($dbTz);
+                $series[] = [
+                    'label' => $m->format('M Y'),
+                    'incoming' => Correspondence::where('type', Correspondence::TYPE_INCOMING)->whereBetween('created_at', [$start, $end])->count(),
+                    'outgoing' => Correspondence::where('type', Correspondence::TYPE_OUTGOING)->whereBetween('created_at', [$start, $end])->count(),
+                ];
+            }
+        } else {
+            for ($i = 4; $i >= 0; $i--) {
+                $y = $now->copy()->subYears($i);
+                $start = $y->copy()->startOfYear()->timezone($dbTz);
+                $end = $y->copy()->endOfYear()->timezone($dbTz);
+                $series[] = [
+                    'label' => $y->format('Y'),
+                    'incoming' => Correspondence::where('type', Correspondence::TYPE_INCOMING)->whereBetween('created_at', [$start, $end])->count(),
+                    'outgoing' => Correspondence::where('type', Correspondence::TYPE_OUTGOING)->whereBetween('created_at', [$start, $end])->count(),
+                ];
+            }
+        }
+
+        // 3. Outgoing destinations breakdown ("keluar ke mana saja")
+        $destQuery = Correspondence::with('contact:id,name,organization,phone,email')
+            ->where('type', Correspondence::TYPE_OUTGOING)
+            ->orderByDesc('id');
+
+        if ($scope === 'today') {
+            $destQuery->whereBetween('created_at', $ranges['today']);
+        } elseif ($scope === 'week') {
+            $destQuery->whereBetween('created_at', $ranges['this_week']);
+        } elseif ($scope === 'month') {
+            $destQuery->whereBetween('created_at', $ranges['this_month']);
+        } elseif ($scope === 'year') {
+            $destQuery->whereBetween('created_at', $ranges['this_year']);
+        }
+
+        if ($search = trim((string) $request->query('destination_search', ''))) {
+            $destQuery->where(function ($q) use ($search) {
+                $q->where('letter_number', 'like', "%{$search}%")
+                    ->orWhere('subject', 'like', "%{$search}%")
+                    ->orWhereHas('contact', fn ($c) => $c->where('name', 'like', "%{$search}%")->orWhere('organization', 'like', "%{$search}%"));
+            });
+        }
+
+        $grouped = $destQuery->get()
+            ->groupBy(fn ($c) => $c->contact_id ? ('c:' . $c->contact_id) : 'internal')
+            ->map(function ($items, $key) {
+                $first = $items->first();
+                $destName = $first->contact?->organization ?: ($first->contact?->name ?: 'Tujuan Internal / Belum Dipilih');
+                $approvedOrSent = $items->whereIn('status', [
+                    Correspondence::STATUS_APPROVED,
+                    Correspondence::STATUS_SENT,
+                    Correspondence::STATUS_ARCHIVED,
+                ])->count();
+
+                return [
+                    'destination_key' => $key,
+                    'contact_id' => $first->contact_id,
+                    'destination_name' => $destName,
+                    'contact_person' => $first->contact?->name,
+                    'contact_phone' => $first->contact?->phone,
+                    'total_letters' => $items->count(),
+                    'approved_or_sent' => $approvedOrSent,
+                    'latest_letter_number' => $first->letter_number ?: '(Draft)',
+                    'latest_subject' => $first->subject,
+                    'latest_status' => $first->status,
+                    'latest_date' => $first->created_at?->toIso8601String(),
+                ];
+            })
+            ->sortByDesc('total_letters')
+            ->values();
+
+        $totalDest = $grouped->count();
+        $perPage = max(5, min(50, (int) $request->query('per_page', 10)));
+        $lastPage = max(1, (int) ceil($totalDest / $perPage));
+        $page = max(1, min($lastPage, (int) $request->query('page', 1)));
+        $offset = ($page - 1) * $perPage;
+
+        return response()->json([
+            'data' => [
+                'period' => $period,
+                'destination_scope' => $scope,
+                'snapshots' => $snapshots,
+                'series' => $series,
+                'outgoing_destinations' => [
+                    'data' => $grouped->slice($offset, $perPage)->values(),
+                    'current_page' => $page,
+                    'last_page' => $lastPage,
+                    'per_page' => $perPage,
+                    'total' => $totalDest,
+                    'from' => $totalDest > 0 ? $offset + 1 : 0,
+                    'to' => min($offset + $perPage, $totalDest),
+                ],
+            ],
+        ]);
     }
 
     public function export(Request $request): Response

@@ -198,10 +198,31 @@
                     <button @click="showForm = false" class="text-xs text-slate-500">Tutup</button>
                 </div>
 
+                <!-- Auto Agenda Reminder Strip -->
+                <div v-if="incomingSeq" class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div>
+                        <span class="text-slate-600">Agenda Masuk Terakhir:</span>
+                        <span class="ml-1 font-mono font-bold text-slate-900">
+                            {{ incomingSeq.latest_letter?.number || incomingSeq.last_formatted || 'Belum ada bulan ini' }}
+                        </span>
+                    </div>
+                    <div>
+                        <span class="text-slate-600">No. Agenda Otomatis Berikutnya:</span>
+                        <span class="ml-1 font-mono font-bold text-emerald-700">{{ incomingSeq.next_preview }}</span>
+                    </div>
+                </div>
+
                 <div class="grid sm:grid-cols-2 gap-3 text-sm">
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 mb-1">Nomor Surat Asal</label>
-                        <input v-model="form.letter_number" class="w-full px-3 py-2 border rounded-xl" placeholder="005/DS/XII/2026" />
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Nomor Surat Asal (Dari Pengirim)</label>
+                        <input
+                            v-model="form.letter_number"
+                            class="w-full px-3 py-2 border rounded-xl"
+                            :placeholder="incomingExternalPlaceholder"
+                        />
+                        <p v-if="incomingSeq?.latest_letter?.letter_number" class="text-[10px] text-slate-500 mt-0.5">
+                            No. surat pengirim terakhir tercatat: <span class="font-mono font-semibold">{{ incomingSeq.latest_letter.letter_number }}</span>
+                        </p>
                     </div>
                     <div>
                         <label class="block text-xs font-medium text-slate-600 mb-1">Sifat Surat *</label>
@@ -387,6 +408,15 @@ const units = ref([]);
 const contacts = ref([]);
 const leaders = ref([]);
 const classifications = ref([]);
+const incomingSeq = ref(null);
+
+const incomingExternalPlaceholder = computed(() => {
+    const prev = incomingSeq.value?.latest_letter?.letter_number;
+    const nextAgenda = incomingSeq.value?.next_preview;
+    if (prev) return `Contoh terakhir: ${prev}`;
+    if (nextAgenda) return `Opsional (Agenda otomatis: ${nextAgenda})`;
+    return '005/DS/XII/2026';
+});
 
 const filters = reactive({ search: '', priority: '', status: '', page: 1, per_page: 10 });
 const showForm = ref(false);
@@ -461,16 +491,18 @@ const onPerPageChange = (perPage) => {
 };
 
 const loadRefs = async () => {
-    const [u, c, l, cl] = await Promise.all([
+    const [u, c, l, cl, seqRes] = await Promise.all([
         api.get('/units'),
         api.get('/contacts'),
         api.get('/users/options', { params: { role: 'pimpinan' } }),
         api.get('/classifications'),
+        api.get('/agenda-numbers/status').catch(() => ({ data: { data: null } })),
     ]);
     units.value = u.data.data;
     contacts.value = c.data.data;
     leaders.value = l.data.data;
     classifications.value = cl.data.data;
+    incomingSeq.value = seqRes.data?.data?.incoming || null;
 };
 
 const openForm = (item = null) => {
@@ -544,7 +576,7 @@ const saveLetter = async (submitAfter) => {
         }
 
         showForm.value = false;
-        await loadLetters();
+        await Promise.all([loadRefs(), loadLetters()]);
     } catch (e) {
         alert(e.response?.data?.message || 'Gagal menyimpan surat.');
     } finally {
@@ -555,7 +587,7 @@ const saveLetter = async (submitAfter) => {
 const submitToLeader = async (item) => {
     if (!confirm(`Ajukan surat "${item.subject}" ke Pimpinan? Nomor Agenda akan diterbitkan.`)) return;
     await api.post(`/incoming/${item.id}/submit`);
-    await loadLetters();
+    await Promise.all([loadRefs(), loadLetters()]);
 };
 
 const openDetail = async (item) => {

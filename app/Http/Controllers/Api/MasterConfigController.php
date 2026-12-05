@@ -3,13 +3,18 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\AgendaSequence;
 use App\Models\AuditLog;
 use App\Models\ClassificationCode;
 use App\Models\LetterTemplate;
 use App\Models\SystemSetting;
+use App\Services\AgendaNumberService;
 use App\Services\AuditService;
+use App\Services\OutgoingPdfService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class MasterConfigController extends Controller
 {
@@ -79,10 +84,101 @@ class MasterConfigController extends Controller
         return response()->json(['message' => 'Kode klasifikasi berhasil dihapus.']);
     }
 
-    public function templates(): JsonResponse
+    public function letterhead(OutgoingPdfService $pdf): JsonResponse
     {
+        $cfg = $pdf->getLetterheadConfig();
+        $logoUrl = ! empty($cfg['logo_filename'])
+            ? url('/branding/logo/' . basename($cfg['logo_filename']))
+            : null;
+
         return response()->json([
-            'data' => LetterTemplate::orderBy('name')->get(),
+            'data' => array_merge($cfg, ['logo_url' => $logoUrl]),
+        ]);
+    }
+
+    public function updateLetterhead(Request $request, OutgoingPdfService $pdf): JsonResponse
+    {
+        $data = $request->validate([
+            'show_header' => ['nullable', 'boolean'],
+            'show_logo' => ['nullable', 'boolean'],
+            'org_parent' => ['nullable', 'string', 'max:255'],
+            'org_name' => ['required', 'string', 'max:255'],
+            'address_line' => ['nullable', 'string', 'max:255'],
+            'contact_line' => ['nullable', 'string', 'max:255'],
+            'border_style' => ['nullable', 'in:double,solid,none'],
+            'show_footer' => ['nullable', 'boolean'],
+            'footer_align' => ['nullable', 'in:right,left,center,two_column'],
+            'footer_place_date' => ['nullable', 'string', 'max:120'],
+            'footer_title' => ['nullable', 'string', 'max:120'],
+            'footer_signer_role' => ['nullable', 'string', 'max:150'],
+            'footer_signer_name' => ['nullable', 'string', 'max:150'],
+            'footer_left_title' => ['nullable', 'string', 'max:120'],
+            'footer_left_role' => ['nullable', 'string', 'max:150'],
+            'footer_left_name' => ['nullable', 'string', 'max:150'],
+            'footer_note' => ['nullable', 'string', 'max:255'],
+            'qr_position' => ['nullable', 'in:beside_ttd,bottom'],
+            'logo' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp', 'max:2048'],
+            'remove_logo' => ['nullable', 'boolean'],
+        ]);
+
+        $current = $pdf->getLetterheadConfig();
+        $logoFilename = $current['logo_filename'] ?? null;
+
+        if ($request->boolean('remove_logo')) {
+            $brandLogo = SystemSetting::getValue('org_logo_filename');
+            if ($logoFilename && $logoFilename !== $brandLogo && Storage::disk('local')->exists('branding/' . $logoFilename)) {
+                Storage::disk('local')->delete('branding/' . $logoFilename);
+            }
+            $logoFilename = null;
+        }
+
+        if ($request->hasFile('logo')) {
+            $brandLogo = SystemSetting::getValue('org_logo_filename');
+            if ($logoFilename && $logoFilename !== $brandLogo && Storage::disk('local')->exists('branding/' . $logoFilename)) {
+                Storage::disk('local')->delete('branding/' . $logoFilename);
+            }
+            $ext = $request->file('logo')->getClientOriginalExtension() ?: 'png';
+            $logoFilename = 'kop-' . Str::random(10) . '.' . $ext;
+            $request->file('logo')->storeAs('branding', $logoFilename, 'local');
+        }
+
+        $updated = [
+            'show_header' => $request->has('show_header') ? filter_var($request->input('show_header'), FILTER_VALIDATE_BOOL) : ($current['show_header'] ?? true),
+            'show_logo' => $request->has('show_logo') ? filter_var($request->input('show_logo'), FILTER_VALIDATE_BOOL) : ($current['show_logo'] ?? true),
+            'logo_filename' => $logoFilename,
+            'org_parent' => (string) ($data['org_parent'] ?? ''),
+            'org_name' => (string) $data['org_name'],
+            'address_line' => (string) ($data['address_line'] ?? ''),
+            'contact_line' => (string) ($data['contact_line'] ?? ''),
+            'border_style' => (string) ($data['border_style'] ?? 'double'),
+            'show_footer' => $request->has('show_footer') ? filter_var($request->input('show_footer'), FILTER_VALIDATE_BOOL) : ($current['show_footer'] ?? true),
+            'footer_align' => (string) ($data['footer_align'] ?? 'right'),
+            'footer_place_date' => (string) ($data['footer_place_date'] ?? ''),
+            'footer_title' => (string) ($data['footer_title'] ?? ''),
+            'footer_signer_role' => (string) ($data['footer_signer_role'] ?? ''),
+            'footer_signer_name' => (string) ($data['footer_signer_name'] ?? ''),
+            'footer_left_title' => (string) ($data['footer_left_title'] ?? ''),
+            'footer_left_role' => (string) ($data['footer_left_role'] ?? ''),
+            'footer_left_name' => (string) ($data['footer_left_name'] ?? ''),
+            'footer_note' => (string) ($data['footer_note'] ?? ''),
+            'qr_position' => (string) ($data['qr_position'] ?? ($current['qr_position'] ?? 'beside_ttd')),
+        ];
+
+        $setting = SystemSetting::setValue('letterhead_config', $updated, 'branding');
+        AuditService::log('letterhead.updated', $setting, null, ['org_name' => $updated['org_name']]);
+
+        return $this->letterhead($pdf);
+    }
+
+    public function templates(Request $request): JsonResponse
+    {
+        $query = LetterTemplate::orderBy('name');
+        if (! $request->boolean('all')) {
+            $query->where('is_active', true);
+        }
+
+        return response()->json([
+            'data' => $query->get(),
         ]);
     }
 
@@ -92,8 +188,12 @@ class MasterConfigController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'code' => ['required', 'string', 'max:60', 'unique:letter_templates,code'],
             'header_html' => ['nullable', 'string'],
+            'show_header' => ['boolean'],
+            'use_global_header' => ['boolean'],
             'body_template' => ['required', 'string'],
             'footer_html' => ['nullable', 'string'],
+            'show_footer' => ['boolean'],
+            'use_global_footer' => ['boolean'],
             'is_active' => ['boolean'],
         ]);
 
@@ -109,8 +209,12 @@ class MasterConfigController extends Controller
             'name' => ['sometimes', 'required', 'string', 'max:255'],
             'code' => ['sometimes', 'required', 'string', 'max:60', 'unique:letter_templates,code,' . $letterTemplate->id],
             'header_html' => ['nullable', 'string'],
+            'show_header' => ['boolean'],
+            'use_global_header' => ['boolean'],
             'body_template' => ['sometimes', 'required', 'string'],
             'footer_html' => ['nullable', 'string'],
+            'show_footer' => ['boolean'],
+            'use_global_footer' => ['boolean'],
             'is_active' => ['boolean'],
         ]);
 
@@ -119,6 +223,15 @@ class MasterConfigController extends Controller
         AuditService::log('template.updated', $letterTemplate, $old, $letterTemplate->fresh()->toArray());
 
         return response()->json(['data' => $letterTemplate->fresh()]);
+    }
+
+    public function destroyTemplate(LetterTemplate $letterTemplate): JsonResponse
+    {
+        $old = $letterTemplate->toArray();
+        $letterTemplate->delete();
+        AuditService::log('template.deleted', $letterTemplate, $old, null);
+
+        return response()->json(['message' => 'Template surat berhasil dihapus.']);
     }
 
     public function settings(): JsonResponse
@@ -153,6 +266,51 @@ class MasterConfigController extends Controller
         }
 
         return response()->json(['message' => 'Pengaturan sistem berhasil disimpan.']);
+    }
+
+    public function agendaStatus(Request $request, AgendaNumberService $agenda): JsonResponse
+    {
+        $status = $agenda->getSequenceStatus();
+        $user = $request->user();
+        $canViewSecret = $user->hasRole(['super_admin', 'tu', 'sekretaris', 'pimpinan']);
+
+        if (! $canViewSecret) {
+            foreach (['incoming', 'outgoing'] as $kind) {
+                if (($status[$kind]['latest_letter']['priority'] ?? null) === 'rahasia') {
+                    $status[$kind]['latest_letter']['subject'] = '[Dokumen Rahasia]';
+                    $status[$kind]['latest_letter']['recipient'] = '[Terbatas]';
+                }
+            }
+        }
+
+        return response()->json(['data' => $status]);
+    }
+
+    public function updateAgendaCounter(Request $request, AgendaNumberService $agenda): JsonResponse
+    {
+        $data = $request->validate([
+            'type' => ['required', 'in:incoming,outgoing'],
+            'last_number' => ['required', 'integer', 'min:0', 'max:999999'],
+            'format' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        if (! empty($data['format'])) {
+            $settingKey = $data['type'] === 'outgoing' ? 'agenda_format_outgoing' : 'agenda_format_incoming';
+            SystemSetting::setValue($settingKey, trim($data['format']), 'agenda');
+        }
+
+        $updated = $agenda->setCounter($data['type'], (int) $data['last_number']);
+        $sequenceModel = AgendaSequence::where('sequence_key', $updated['sequence_key'])->first();
+        AuditService::log('agenda_counter.updated', $sequenceModel, null, [
+            'type' => $data['type'],
+            'last_number' => (int) $data['last_number'],
+            'sequence_key' => $updated['sequence_key'],
+        ]);
+
+        return response()->json([
+            'message' => 'Nomor urut terakhir berhasil diperbarui.',
+            'data' => $agenda->getSequenceStatus(),
+        ]);
     }
 
     public function auditLogs(Request $request): JsonResponse

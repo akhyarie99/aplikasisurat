@@ -26,6 +26,22 @@ class LetterTemplateSeeder extends Seeder
                 'footer_html' => '<div style="margin-top:32px;text-align:right;"><p>Mengetahui,<br><strong>Direktur Utama</strong></p></div>',
                 'is_active' => true,
             ],
+            [
+                'code' => 'SURAT_BALASAN',
+                'name' => 'Surat Balasan Resmi',
+                'header_html' => '<div style="text-align:center;border-bottom:3px double #1e293b;padding-bottom:10px;margin-bottom:20px;"><h2 style="margin:0;font-size:16px;text-transform:uppercase;">PEMERINTAH / ORGANISASI PUSAT</h2><p style="margin:2px 0;font-size:12px;">Jl. Merdeka Utama No. 10, Jakarta Pusat 10110</p></div>',
+                'body_template' => '<p>Nomor : {{nomor_surat}}<br>Tanggal : {{tanggal}}<br>Perihal : <strong>{{perihal}}</strong></p><p>Kepada Yth.<br><strong>{{penerima}}</strong><br>di Tempat</p><p>Dengan hormat,</p><p>{{isi_surat}}</p><p>Demikian surat balasan ini kami sampaikan. Atas perhatian dan kerja sama Bapak/Ibu kami ucapkan terima kasih.</p>',
+                'footer_html' => '<div style="margin-top:32px;text-align:right;"><p>Hormat kami,<br><strong>Pimpinan</strong></p></div>',
+                'is_active' => true,
+            ],
+            [
+                'code' => 'SURAT_KEPUTUSAN',
+                'name' => 'Surat Keputusan (SK)',
+                'header_html' => '',
+                'body_template' => '<div style="text-align:center;margin-bottom:14px;"><div style="font-size:13pt;font-weight:bold;text-decoration:underline;letter-spacing:2px;">SURAT KEPUTUSAN</div><div>Nomor: {{nomor_surat}}</div><p style="margin-top:10px;"><strong>Tentang :</strong><br>{{perihal}}</p></div><div>{{isi_surat}}</div>',
+                'footer_html' => '',
+                'is_active' => true,
+            ],
         ];
 
         foreach ($templates as $tpl) {

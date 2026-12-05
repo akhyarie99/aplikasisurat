@@ -47,7 +47,7 @@
                 </button>
             </form>
 
-            <div class="mt-6 pt-5 border-t border-slate-200">
+            <div v-if="branding.showDemoLogin" class="mt-6 pt-5 border-t border-slate-200">
                 <p class="text-xs font-medium text-slate-500 mb-2">Akun Demo Cepat (password: <code class="text-slate-700">password123</code>):</p>
                 <div class="flex flex-wrap gap-1.5">
                     <button
@@ -61,6 +61,21 @@
                     </button>
                 </div>
             </div>
+
+            <div class="mt-6 pt-4 border-t border-slate-100 text-center space-y-1">
+                <p class="text-[11px] text-slate-500 flex items-center justify-center gap-1">
+                    <span>Made with</span>
+                    <Heart class="w-3.5 h-3.5 text-rose-500 fill-rose-500 inline-block" />
+                </p>
+                <p class="text-[11px] font-semibold text-slate-600">
+                    Powered By : Al Akhyarie (<a
+                        href="https://wa.me/6282323026919"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="text-sky-600 hover:text-sky-700 hover:underline transition"
+                    >082323026919</a>)
+                </p>
+            </div>
         </div>
     </div>
 </template>
@@ -68,6 +83,7 @@
 <script setup>
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { Heart } from 'lucide-vue-next';
 import { useAuthStore } from '@/stores/auth';
 import { useBrandingStore } from '@/stores/branding';
 

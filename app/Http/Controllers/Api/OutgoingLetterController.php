@@ -81,6 +81,7 @@ class OutgoingLetterController extends Controller
             'letter_number' => ['nullable', 'string', 'max:150'],
             'summary' => ['nullable', 'string'],
             'body_content' => ['nullable', 'string'],
+            'body_is_html' => ['nullable', 'boolean'],
             'template_id' => ['nullable', 'exists:letter_templates,id'],
             'letter_date' => ['nullable', 'date'],
             'classification_code' => ['nullable', 'string', 'max:50'],
@@ -91,6 +92,8 @@ class OutgoingLetterController extends Controller
             'approval_steps.*.step_name' => ['required', 'string'],
             'approval_steps.*.approver_id' => ['required', 'exists:users,id'],
             'submit_for_approval' => ['boolean'],
+            'show_header' => ['nullable', 'boolean'],
+            'show_footer' => ['nullable', 'boolean'],
             'file' => ['nullable', 'file', 'mimes:pdf,doc,docx,jpg,jpeg,png', 'max:15360'],
         ]);
 
@@ -112,7 +115,10 @@ class OutgoingLetterController extends Controller
                 'letter_number' => $data['letter_number'] ?? null,
                 'subject' => $data['subject'],
                 'summary' => $data['summary'] ?? null,
+                'body_content' => $data['body_content'] ?? null,
                 'template_id' => $uploadedPath ? null : $template?->id,
+                'show_header' => $request->has('show_header') ? $request->boolean('show_header') : null,
+                'show_footer' => $request->has('show_footer') ? $request->boolean('show_footer') : null,
                 'letter_date' => $data['letter_date'] ?? now()->toDateString(),
                 'classification_code' => $data['classification_code'] ?? null,
                 'priority' => $data['priority'],
@@ -125,7 +131,16 @@ class OutgoingLetterController extends Controller
 
             if (! $uploadedPath) {
                 $letter->load('contact', 'template');
-                $renderedHtml = $this->pdfService->renderBodyHtml($letter, $template, $data['body_content'] ?? $data['summary'] ?? '');
+                $renderedHtml = $this->pdfService->renderBodyHtml(
+                    $letter,
+                    $template,
+                    $data['body_content'] ?? $data['summary'] ?? '',
+                    [
+                        'show_header' => $request->has('show_header') ? $request->boolean('show_header') : null,
+                        'show_footer' => $request->has('show_footer') ? $request->boolean('show_footer') : null,
+                        'content_is_html' => $request->boolean('body_is_html'),
+                    ]
+                );
                 $letter->update(['body_html' => $renderedHtml]);
             }
 
@@ -177,6 +192,154 @@ class OutgoingLetterController extends Controller
                 'approvalSteps.approver:id,name,role',
                 'followUps.user:id,name',
             ]),
+        ]);
+    }
+
+    public function update(Request $request, Correspondence $correspondence): JsonResponse
+    {
+        abort_if($correspondence->type !== Correspondence::TYPE_OUTGOING, 404);
+
+        if (! $this->canManageOutgoing($request->user(), $correspondence)) {
+            return response()->json(['message' => 'Anda tidak berwenang mengubah surat keluar ini.'], 403);
+        }
+
+        $isFinalLocked = in_array($correspondence->status, [
+            Correspondence::STATUS_APPROVED,
+            Correspondence::STATUS_SENT,
+            Correspondence::STATUS_ARCHIVED,
+        ], true);
+
+        if ($isFinalLocked && ! $request->user()->isSuperAdmin()) {
+            return response()->json([
+                'message' => 'Surat keluar yang sudah disetujui final / terkirim tidak dapat diedit. Hubungi Super Admin atau buat surat ralat baru.',
+            ], 422);
+        }
+
+        $data = $request->validate([
+            'subject' => ['sometimes', 'required', 'string', 'max:255'],
+            'letter_number' => ['nullable', 'string', 'max:150'],
+            'summary' => ['nullable', 'string'],
+            'body_content' => ['nullable', 'string'],
+            'body_is_html' => ['nullable', 'boolean'],
+            'template_id' => ['nullable', 'exists:letter_templates,id'],
+            'letter_date' => ['nullable', 'date'],
+            'classification_code' => ['nullable', 'string', 'max:50'],
+            'priority' => ['sometimes', 'required', Rule::in(Correspondence::PRIORITIES)],
+            'contact_id' => ['nullable', 'exists:contacts,id'],
+            'parent_letter_id' => ['nullable', 'exists:correspondences,id'],
+            'submit_for_approval' => ['boolean'],
+            'show_header' => ['nullable', 'boolean'],
+            'show_footer' => ['nullable', 'boolean'],
+            'file' => ['nullable', 'file', 'mimes:pdf,doc,docx,jpg,jpeg,png', 'max:15360'],
+        ]);
+
+        $old = $correspondence->toArray();
+
+        DB::transaction(function () use ($correspondence, $data, $request) {
+            $disk = config('correspondence.storage_disk', 'private');
+            $uploadedPath = $correspondence->file_path;
+            $hasNewUpload = $request->hasFile('file');
+
+            if ($hasNewUpload) {
+                if ($correspondence->file_path) {
+                    Storage::disk($disk)->delete($correspondence->file_path);
+                }
+                $ext = $request->file('file')->getClientOriginalExtension() ?: 'pdf';
+                $uploadedPath = $request->file('file')->storeAs(
+                    'outgoing/' . now()->format('Y/m'),
+                    'uploaded-' . Str::random(10) . '.' . $ext,
+                    $disk
+                );
+            }
+
+            $templateId = $hasNewUpload
+                ? null
+                : (array_key_exists('template_id', $data) ? $data['template_id'] : $correspondence->template_id);
+
+            $showHeader = $request->has('show_header') ? $request->boolean('show_header') : $correspondence->show_header;
+            $showFooter = $request->has('show_footer') ? $request->boolean('show_footer') : $correspondence->show_footer;
+            $bodyContent = array_key_exists('body_content', $data) ? $data['body_content'] : $correspondence->body_content;
+
+            $correspondence->update([
+                'subject' => $data['subject'] ?? $correspondence->subject,
+                'letter_number' => array_key_exists('letter_number', $data) ? $data['letter_number'] : $correspondence->letter_number,
+                'summary' => array_key_exists('summary', $data) ? $data['summary'] : $correspondence->summary,
+                'body_content' => $bodyContent,
+                'template_id' => $templateId,
+                'show_header' => $showHeader,
+                'show_footer' => $showFooter,
+                'letter_date' => $data['letter_date'] ?? $correspondence->letter_date,
+                'classification_code' => array_key_exists('classification_code', $data) ? $data['classification_code'] : $correspondence->classification_code,
+                'priority' => $data['priority'] ?? $correspondence->priority,
+                'contact_id' => array_key_exists('contact_id', $data) ? $data['contact_id'] : $correspondence->contact_id,
+                'parent_letter_id' => array_key_exists('parent_letter_id', $data) ? $data['parent_letter_id'] : $correspondence->parent_letter_id,
+                'file_path' => $uploadedPath,
+            ]);
+
+            if (! $hasNewUpload && ! str_contains((string) $uploadedPath, '/uploaded-')) {
+                $correspondence->load('contact', 'template');
+                $template = $templateId ? LetterTemplate::find($templateId) : null;
+                $rawContent = $bodyContent ?? $correspondence->summary ?? '';
+                $renderedHtml = $this->pdfService->renderBodyHtml(
+                    $correspondence,
+                    $template,
+                    $rawContent,
+                    [
+                        'show_header' => $showHeader,
+                        'show_footer' => $showFooter,
+                        'content_is_html' => $request->has('body_is_html')
+                            ? $request->boolean('body_is_html')
+                            : str_contains((string) $rawContent, '<'),
+                    ]
+                );
+                $correspondence->update(['body_html' => $renderedHtml]);
+                $this->pdfService->generatePdf($correspondence->fresh(), (bool) $correspondence->verification_token);
+            }
+        });
+
+        AuditService::log('outgoing.updated', $correspondence, $old, $correspondence->fresh()->toArray());
+
+        if (! empty($data['submit_for_approval'])) {
+            return $this->startApprovalWorkflow($correspondence->fresh());
+        }
+
+        return response()->json([
+            'message' => 'Surat keluar berhasil diperbarui.',
+            'data' => $correspondence->fresh(['contact', 'approvalSteps.approver', 'parentLetter']),
+        ]);
+    }
+
+    public function destroy(Request $request, Correspondence $correspondence): JsonResponse
+    {
+        abort_if($correspondence->type !== Correspondence::TYPE_OUTGOING, 404);
+
+        if (! $this->canManageOutgoing($request->user(), $correspondence)) {
+            return response()->json(['message' => 'Anda tidak berwenang menghapus surat keluar ini.'], 403);
+        }
+
+        $isFinalLocked = in_array($correspondence->status, [
+            Correspondence::STATUS_APPROVED,
+            Correspondence::STATUS_SENT,
+            Correspondence::STATUS_ARCHIVED,
+        ], true);
+
+        if ($isFinalLocked && ! $request->user()->isSuperAdmin()) {
+            return response()->json([
+                'message' => 'Surat keluar yang sudah disetujui final / memiliki nomor resmi tidak dapat dihapus.',
+            ], 422);
+        }
+
+        $old = $correspondence->toArray();
+        $disk = config('correspondence.storage_disk', 'private');
+        if ($correspondence->file_path) {
+            Storage::disk($disk)->delete($correspondence->file_path);
+        }
+
+        AuditService::log('outgoing.deleted', $correspondence, $old, null);
+        $correspondence->delete();
+
+        return response()->json([
+            'message' => 'Surat keluar berhasil dihapus.',
         ]);
     }
 

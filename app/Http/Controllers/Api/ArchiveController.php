@@ -5,11 +5,16 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Correspondence;
 use App\Services\AuditService;
+use App\Services\CorrespondenceVisibilityService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class ArchiveController extends Controller
 {
+    public function __construct(protected CorrespondenceVisibilityService $visibility)
+    {
+    }
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -101,6 +106,92 @@ class ArchiveController extends Controller
         return response()->json([
             'message' => 'Surat berhasil diarsipkan.',
             'data' => $correspondence->fresh(),
+        ]);
+    }
+
+    public function show(Request $request, Correspondence $correspondence): JsonResponse
+    {
+        if (! $this->visibility->canViewLetter($request->user(), $correspondence)) {
+            return response()->json(['message' => 'Anda tidak berwenang melihat arsip surat ini.'], 403);
+        }
+
+        return response()->json([
+            'data' => $correspondence->load([
+                'contact:id,name,organization,phone,email',
+                'creator:id,name,role',
+                'classification:code,name,retention_active_years,retention_inactive_years',
+                'watcherUnits:id,name,code',
+                'dispositions.toUnit:id,name,code',
+                'dispositions.toUser:id,name',
+                'approvalSteps.approver:id,name,role',
+                'followUps.user:id,name',
+            ]),
+        ]);
+    }
+
+    public function unarchive(Request $request, Correspondence $correspondence): JsonResponse
+    {
+        $old = $correspondence->only(['status', 'archived_at']);
+
+        if ($correspondence->type === Correspondence::TYPE_OUTGOING) {
+            $restoredStatus = $correspondence->letter_number
+                ? Correspondence::STATUS_APPROVED
+                : Correspondence::STATUS_DRAFT;
+        } else {
+            $restoredStatus = $correspondence->dispositions()->exists()
+                ? Correspondence::STATUS_COMPLETED
+                : Correspondence::STATUS_SUBMITTED_TO_LEADER;
+        }
+
+        $correspondence->update([
+            'status' => $restoredStatus,
+            'archived_at' => null,
+        ]);
+
+        AuditService::log('correspondence.unarchived', $correspondence, $old, ['status' => $restoredStatus]);
+
+        return response()->json([
+            'message' => 'Surat dikembalikan dari arsip.',
+            'data' => $correspondence->fresh(),
+        ]);
+    }
+
+    public function updateMeta(Request $request, Correspondence $correspondence): JsonResponse
+    {
+        $data = $request->validate([
+            'classification_code' => ['nullable', 'string', 'max:50'],
+            'retention_status' => ['required', 'in:active,inactive'],
+            'summary' => ['nullable', 'string'],
+        ]);
+
+        $old = $correspondence->only(['classification_code', 'retention_status', 'summary']);
+        $correspondence->update([
+            'classification_code' => $data['classification_code'] ?: null,
+            'retention_status' => $data['retention_status'],
+            'summary' => $data['summary'] ?? $correspondence->summary,
+        ]);
+
+        AuditService::log('correspondence.archive_meta_updated', $correspondence, $old, $correspondence->only(['classification_code', 'retention_status', 'summary']));
+
+        return response()->json([
+            'message' => 'Klasifikasi & retensi arsip diperbarui.',
+            'data' => $correspondence->fresh('classification'),
+        ]);
+    }
+
+    public function destroy(Correspondence $correspondence): JsonResponse
+    {
+        $old = $correspondence->toArray();
+        $disk = config('correspondence.storage_disk', 'private');
+        if ($correspondence->file_path) {
+            Storage::disk($disk)->delete($correspondence->file_path);
+        }
+
+        AuditService::log('correspondence.deleted_from_archive', $correspondence, $old, null);
+        $correspondence->delete();
+
+        return response()->json([
+            'message' => 'Data surat berhasil dihapus permanen oleh Super Admin.',
         ]);
     }
 }

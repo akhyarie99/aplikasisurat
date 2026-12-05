@@ -54,6 +54,20 @@
                     <label class="block text-xs font-medium text-slate-600 mb-1">Tagline</label>
                     <input v-model="brandForm.org_tagline" class="w-full px-3.5 py-2 border rounded-xl" placeholder="Mudah, Cepat dan Terpercaya" />
                 </div>
+                <div class="sm:col-span-2 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-start justify-between gap-3">
+                    <div>
+                        <div class="text-xs font-semibold text-slate-800">Tampilkan Akun Demo Cepat di Halaman Login</div>
+                        <p class="text-[11px] text-slate-500 mt-0.5">
+                            Nonaktifkan (matikan) saat aplikasi sudah live di server produksi agar tombol login cepat demo tidak tampil untuk umum.
+                        </p>
+                    </div>
+                    <label class="inline-flex items-center gap-2 cursor-pointer shrink-0 pt-0.5">
+                        <input v-model="brandForm.show_demo_login" type="checkbox" class="w-4 h-4 rounded text-sky-600 focus:ring-sky-500" />
+                        <span class="text-xs font-semibold" :class="brandForm.show_demo_login ? 'text-sky-700' : 'text-slate-500'">
+                            {{ brandForm.show_demo_login ? 'Tampil' : 'Disembunyikan' }}
+                        </span>
+                    </label>
+                </div>
             </div>
 
             <div class="flex items-center gap-3">
@@ -136,45 +150,264 @@
         </div>
 
         <!-- Settings & WA CRM -->
-        <div v-if="activeTab === 'settings' && auth.isSuperAdmin" class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
-            <h3 class="font-semibold text-slate-900">Konfigurasi Integrasi WA CRM & Sistem</h3>
-            <div class="grid md:grid-cols-2 gap-4 text-sm">
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Base URL WA CRM</label>
-                    <input v-model="settings.wa_crm_base_url" class="w-full px-3 py-2 border rounded-lg text-sm" />
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">X-API-Key WA CRM</label>
-                    <input v-model="settings.wa_crm_api_key" placeholder="wacrm_xxxx..." class="w-full px-3 py-2 border rounded-lg text-sm" />
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Format Penomoran Agenda Masuk</label>
-                    <input v-model="settings.agenda_format_incoming" class="w-full px-3 py-2 border rounded-lg text-sm font-mono" />
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Format Penomoran Surat Keluar</label>
-                    <input v-model="settings.agenda_format_outgoing" class="w-full px-3 py-2 border rounded-lg text-sm font-mono" />
-                </div>
-                <div class="md:col-span-2">
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Grup WA Rekap Harian (@g.us)</label>
-                    <div class="flex gap-2">
-                        <input v-model="settings.wa_crm_daily_group_jid" placeholder="120363xxxxxxxxxx@g.us" class="flex-1 px-3 py-2 border rounded-lg text-sm font-mono" />
-                        <button @click="fetchWaGroups" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs font-semibold">Ambil Daftar Grup WA</button>
+        <div v-if="activeTab === 'settings' && auth.isSuperAdmin" class="space-y-5">
+            <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+                <h3 class="font-semibold text-slate-900">Konfigurasi Integrasi WA CRM & Sistem</h3>
+                <div class="grid md:grid-cols-2 gap-4 text-sm">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Base URL WA CRM</label>
+                        <input v-model="settings.wa_crm_base_url" class="w-full px-3 py-2 border rounded-lg text-sm" />
                     </div>
-                    <div v-if="waGroups.length" class="mt-2 flex flex-wrap gap-1.5">
-                        <button
-                            v-for="g in waGroups"
-                            :key="g.jid || g.id"
-                            @click="settings.wa_crm_daily_group_jid = g.jid || g.id"
-                            class="px-2 py-1 rounded bg-emerald-50 text-emerald-700 text-xs border border-emerald-200"
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">X-API-Key WA CRM</label>
+                        <input v-model="settings.wa_crm_api_key" placeholder="wacrm_xxxx..." class="w-full px-3 py-2 border rounded-lg text-sm" />
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-xs font-medium text-slate-600 mb-1">
+                            Session ID WA Khusus (Opsional — mengunci ke 1 sesi instansi ini)
+                        </label>
+                        <input
+                            v-model="settings.wa_crm_session_id"
+                            placeholder="Kosongkan jika API Key khusus 1 perangkat, atau isi Session ID (mis. 18)"
+                            class="w-full px-3 py-2 border rounded-lg text-sm font-mono"
+                        />
+                        <p class="text-[11px] text-slate-500 mt-1">
+                            Jika 1 akun WA CRM memiliki beberapa nomor/klien, isi Session ID atau klik <strong>Buat Sesi WA Baru</strong> di bawah agar nomor lain tidak tampil.
+                        </p>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Format Penomoran Agenda Masuk</label>
+                        <input v-model="settings.agenda_format_incoming" class="w-full px-3 py-2 border rounded-lg text-sm font-mono" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Format Penomoran Surat Keluar</label>
+                        <input v-model="settings.agenda_format_outgoing" class="w-full px-3 py-2 border rounded-lg text-sm font-mono" />
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Grup WA Rekap Harian (@g.us)</label>
+                        <div class="flex gap-2">
+                            <input v-model="settings.wa_crm_daily_group_jid" placeholder="120363xxxxxxxxxx@g.us" class="flex-1 px-3 py-2 border rounded-lg text-sm font-mono" />
+                            <button @click="fetchWaGroups" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs font-semibold">Ambil Daftar Grup WA</button>
+                        </div>
+                        <div v-if="waGroups.length" class="mt-2 flex flex-wrap gap-1.5">
+                            <button
+                                v-for="g in waGroups"
+                                :key="g.jid || g.id"
+                                @click="settings.wa_crm_daily_group_jid = g.jid || g.id"
+                                class="px-2 py-1 rounded bg-emerald-50 text-emerald-700 text-xs border border-emerald-200"
+                            >
+                                {{ g.name || g.subject }} ({{ g.jid || g.id }})
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <button @click="saveSettings" class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-xs font-semibold">Simpan Pengaturan</button>
+                <span v-if="savedNotice" class="ml-3 text-xs text-emerald-600 font-medium">{{ savedNotice }}</span>
+            </div>
+
+            <!-- Koneksi & Scan QR WhatsApp Langsung -->
+            <div class="grid lg:grid-cols-2 gap-5">
+                <div class="bg-white rounded-2xl border border-sky-100 p-5 shadow-sm space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="font-semibold text-slate-900">Koneksi &amp; Scan QR WhatsApp</h3>
+                            <p class="text-xs text-slate-500">Cek perangkat WA terhubung dan scan ulang QR langsung tanpa membuka panel CRM.</p>
+                        </div>
+                        <span
+                            v-if="waSessionState"
+                            :class="waSessionState.connected ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'"
+                            class="px-3 py-1 rounded-full text-xs font-bold uppercase"
                         >
-                            {{ g.name || g.subject }} ({{ g.jid || g.id }})
-                        </button>
+                            {{ waSessionState.connected ? 'Terhubung' : 'Terputus' }}
+                        </span>
+                    </div>
+
+                    <div v-if="waSessionState?.requires_pin" class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs space-y-2.5">
+                        <div class="font-semibold text-amber-900">
+                            API Key ini memiliki beberapa perangkat di WA CRM.
+                        </div>
+                        <p class="text-amber-800">
+                            Demi privasi, daftar nomor WA lain disembunyikan. Silakan buat sesi WA baru khusus instansi ini, gunakan API Key khusus akun klien, atau isi <strong>Session ID WA Khusus</strong> di form konfigurasi di atas lalu simpan.
+                        </p>
+                        <div class="flex flex-wrap gap-2 items-center">
+                            <input
+                                v-model="newWaSessionName"
+                                placeholder="Nama Sesi (mis. Surat Instansi)"
+                                class="flex-1 min-w-[160px] px-3 py-2 bg-white border border-amber-300 rounded-xl text-xs"
+                            />
+                            <button
+                                @click="createNewWaSession"
+                                :disabled="waQrLoading || !newWaSessionName.trim()"
+                                class="px-3.5 py-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white rounded-xl font-semibold"
+                            >
+                                + Buat Sesi WA Baru &amp; Kunci
+                            </button>
+                        </div>
+                    </div>
+
+                    <div v-else class="space-y-3">
+                        <div
+                            v-if="waSessionState?.sessions?.length"
+                            class="px-3.5 py-2.5 rounded-xl bg-sky-50/70 border border-sky-100 text-xs flex flex-wrap items-center justify-between gap-2"
+                        >
+                            <div>
+                                <span class="font-semibold text-slate-800">{{ waSessionState.sessions[0].name }}</span>
+                                <span v-if="waSessionState.sessions[0].phone_number" class="ml-2 font-mono text-slate-600">
+                                    ({{ waSessionState.sessions[0].phone_number }})
+                                </span>
+                            </div>
+                            <span class="font-mono text-[11px] text-sky-700">Session #{{ waSessionState.sessions[0].id }}</span>
+                        </div>
+
+                        <div class="flex flex-wrap gap-2 items-center text-xs">
+                            <button
+                                @click="loadWaStatus"
+                                :disabled="waQrLoading"
+                                class="px-3 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl font-semibold text-slate-700"
+                            >
+                                🔄 Cek Status
+                            </button>
+                            <button
+                                @click="fetchWaQr(true)"
+                                :disabled="waQrLoading"
+                                class="px-3.5 py-2 bg-sky-500 hover:bg-sky-600 text-white rounded-xl font-semibold"
+                            >
+                                {{ waQrLoading ? 'Memuat QR...' : '📱 Scan / Muat QR' }}
+                            </button>
+                        </div>
+                    </div>
+
+                    <div v-if="waQrResult" class="p-4 rounded-xl border border-slate-200 bg-slate-50/70 text-center space-y-2.5">
+                        <img
+                            v-if="waQrResult.qr_data_uri"
+                            :src="waQrResult.qr_data_uri"
+                            alt="QR WhatsApp"
+                            class="w-52 h-52 mx-auto rounded-xl border border-slate-200 bg-white p-2 shadow-sm"
+                        />
+                        <div class="text-xs font-semibold" :class="waQrResult.status === 'connected' ? 'text-emerald-700' : 'text-slate-700'">
+                            Status Sesi: <span class="uppercase font-mono">{{ waQrResult.status }}</span>
+                            <span v-if="waPolling" class="ml-2 text-sky-600">(Auto-cek tiap 5 dtk...)</span>
+                        </div>
+                        <p class="text-xs text-slate-500">{{ waQrResult.message }}</p>
+                        <a
+                            v-if="!waQrResult.qr_data_uri && waQrResult.status !== 'connected' && waQrResult.crm_portal_url"
+                            :href="waQrResult.crm_portal_url"
+                            target="_blank"
+                            class="inline-block text-xs text-sky-700 font-semibold hover:underline"
+                        >
+                            Buka Panel WA CRM untuk Start/Reconnect Sesi →
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Tes Kirim Pesan WA (Teks, Gambar, PDF) -->
+                <div class="bg-white rounded-2xl border border-sky-100 p-5 shadow-sm space-y-4">
+                    <div>
+                        <h3 class="font-semibold text-slate-900">Tes Kirim Pesan WhatsApp</h3>
+                        <p class="text-xs text-slate-500">Uji pengiriman teks, gambar (JPG/PNG), maupun lampiran dokumen PDF langsung ke nomor/grup tujuan.</p>
+                    </div>
+
+                    <div class="space-y-3 text-xs">
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="font-medium text-slate-600">Nomor WA / JID Grup Tujuan *</label>
+                                <button
+                                    v-if="settings.wa_crm_daily_group_jid"
+                                    type="button"
+                                    @click="waTest.target = settings.wa_crm_daily_group_jid"
+                                    class="text-sky-700 font-semibold hover:underline"
+                                >
+                                    Pakai Grup Harian
+                                </button>
+                            </div>
+                            <input
+                                v-model="waTest.target"
+                                placeholder="Contoh: 082323026919 atau 120363xxxx@g.us"
+                                class="w-full px-3 py-2 border border-slate-200 rounded-xl font-mono"
+                            />
+                        </div>
+
+                        <div>
+                            <label class="block font-medium text-slate-600 mb-1">Jenis Pesan Tes</label>
+                            <div class="grid grid-cols-3 gap-2">
+                                <button
+                                    v-for="opt in [
+                                        { id: 'text', label: '💬 Teks' },
+                                        { id: 'image', label: '🖼️ Gambar' },
+                                        { id: 'document', label: '📄 PDF' },
+                                    ]"
+                                    :key="opt.id"
+                                    type="button"
+                                    @click="waTest.type = opt.id; waTest.attachment = null"
+                                    :class="[
+                                        'py-2 px-2 rounded-xl font-semibold border transition',
+                                        waTest.type === opt.id
+                                            ? 'bg-sky-500 text-white border-sky-500'
+                                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-sky-50',
+                                    ]"
+                                >
+                                    {{ opt.label }}
+                                </button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block font-medium text-slate-600 mb-1">
+                                {{ waTest.type === 'text' ? 'Isi Pesan Teks *' : 'Caption / Keterangan Lampiran' }}
+                            </label>
+                            <textarea
+                                v-model="waTest.message"
+                                rows="3"
+                                placeholder="Tuliskan isi pesan tes atau keterangan..."
+                                class="w-full px-3 py-2 border border-slate-200 rounded-xl"
+                            ></textarea>
+                        </div>
+
+                        <div v-if="waTest.type !== 'text'" class="p-3 rounded-xl bg-sky-50/70 border border-sky-100 space-y-2.5">
+                            <div>
+                                <label class="block font-semibold text-sky-900 mb-1">
+                                    {{ waTest.type === 'image' ? 'Upload Gambar (JPG/PNG/WEBP, maks 10MB)' : 'Upload File PDF (maks 10MB)' }}
+                                </label>
+                                <input
+                                    type="file"
+                                    :accept="waTest.type === 'image' ? 'image/png,image/jpeg,image/webp' : 'application/pdf,.pdf'"
+                                    @change="(e) => (waTest.attachment = e.target.files[0] || null)"
+                                    class="text-xs w-full"
+                                />
+                                <div v-if="waTest.attachment" class="text-emerald-700 font-semibold mt-1">
+                                    Terpilih: {{ waTest.attachment.name }}
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-600 mb-1">Atau URL Publik File (opsional jika tidak upload)</label>
+                                <input
+                                    v-model="waTest.media_url"
+                                    placeholder="https://..."
+                                    class="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg font-mono"
+                                />
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-3 pt-1">
+                            <button
+                                type="button"
+                                @click="sendWaTestMessage"
+                                :disabled="waTestSending"
+                                class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl font-semibold"
+                            >
+                                {{ waTestSending ? 'Mengirim...' : '🚀 Kirim Tes WhatsApp' }}
+                            </button>
+                            <span
+                                v-if="waTestNotice"
+                                :class="waTestError ? 'text-rose-600' : 'text-emerald-700'"
+                                class="font-semibold"
+                            >
+                                {{ waTestNotice }}
+                            </span>
+                        </div>
                     </div>
                 </div>
             </div>
-            <button @click="saveSettings" class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-xs font-semibold">Simpan Pengaturan</button>
-            <span v-if="savedNotice" class="ml-3 text-xs text-emerald-600 font-medium">{{ savedNotice }}</span>
         </div>
 
         <!-- Classification Codes -->
@@ -406,6 +639,96 @@
             </div>
         </div>
 
+        <!-- Letterhead & Templates (Super Admin & TU) -->
+        <LetterheadTemplatePanel v-if="activeTab === 'letterhead' && canManageTemplates" />
+
+        <!-- Penomoran Surat & Tracking Counter (Super Admin & TU) -->
+        <div v-if="activeTab === 'numbering' && canManageTemplates" class="bg-white rounded-2xl border border-sky-100 p-5 shadow-sm space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h3 class="font-semibold text-slate-900">Tracking &amp; Pengaturan Penomoran Surat</h3>
+                    <p class="text-xs text-slate-500">
+                        Pantau nomor agenda / surat terakhir bulan berjalan, atur format nomor, atau sesuaikan counter awal (misal lanjutan dari pembukuan manual).
+                    </p>
+                </div>
+                <button @click="loadAgendaStatus" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs font-medium">
+                    Refresh Status
+                </button>
+            </div>
+
+            <div class="text-[11px] text-slate-600 bg-sky-50/70 border border-sky-100 rounded-xl p-3">
+                <strong>Token Format Tersedia:</strong>
+                <code class="mx-1 px-1.5 py-0.5 bg-white rounded border">{YYYY}</code> (Tahun 4 digit),
+                <code class="mx-1 px-1.5 py-0.5 bg-white rounded border">{YY}</code> (Tahun 2 digit),
+                <code class="mx-1 px-1.5 py-0.5 bg-white rounded border">{MM}</code> (Bulan angka 01-12),
+                <code class="mx-1 px-1.5 py-0.5 bg-white rounded border">{MM_ROMAN}</code> (Bulan Romawi I-XII),
+                <code class="mx-1 px-1.5 py-0.5 bg-white rounded border">{SEQ}</code> (Nomor urut 4 digit).
+            </div>
+
+            <div class="grid md:grid-cols-2 gap-4">
+                <div
+                    v-for="item in [
+                        { key: 'outgoing', title: 'Penomoran Surat Keluar', badgeClass: 'bg-sky-100 text-sky-800' },
+                        { key: 'incoming', title: 'Penomoran Agenda Surat Masuk', badgeClass: 'bg-emerald-100 text-emerald-800' },
+                    ]"
+                    :key="item.key"
+                    class="rounded-2xl border border-slate-200 p-4 space-y-3 bg-slate-50/40"
+                >
+                    <div class="flex items-center justify-between gap-2">
+                        <h4 class="font-semibold text-sm text-slate-900">{{ item.title }}</h4>
+                        <span v-if="agendaStatus[item.key]" :class="['px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold', item.badgeClass]">
+                            {{ agendaStatus[item.key].sequence_key }}
+                        </span>
+                    </div>
+
+                    <div v-if="agendaStatus[item.key]" class="p-3 rounded-xl bg-white border border-slate-200 text-xs space-y-1.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-500">Nomor Berikutnya:</span>
+                            <span class="font-mono font-bold text-sky-700">{{ agendaStatus[item.key].next_preview }}</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-500">Terakhir Digunakan (#{{ agendaStatus[item.key].last_number }}):</span>
+                            <span class="font-mono font-semibold text-slate-800">{{ agendaStatus[item.key].latest_letter?.number || agendaStatus[item.key].last_formatted || 'Belum ada' }}</span>
+                        </div>
+                        <div v-if="agendaStatus[item.key].latest_letter" class="pt-1 border-t border-slate-100 text-[11px] text-slate-600">
+                            <div class="truncate"><strong>Perihal:</strong> {{ agendaStatus[item.key].latest_letter.subject }}</div>
+                            <div class="truncate"><strong>{{ item.key === 'outgoing' ? 'Tujuan' : 'Asal' }}:</strong> {{ agendaStatus[item.key].latest_letter.recipient }}</div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2 text-xs">
+                        <div>
+                            <label class="block font-medium text-slate-600 mb-1">Format Penomoran</label>
+                            <input
+                                v-model="agendaEdits[item.key].format"
+                                class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-mono"
+                                :placeholder="item.key === 'outgoing' ? 'SK/{YYYY}/{MM_ROMAN}/{SEQ}' : 'AG-SM/{YYYY}/{MM}/{SEQ}'"
+                            />
+                        </div>
+                        <div>
+                            <label class="block font-medium text-slate-600 mb-1">Counter Nomor Terakhir Bulan Ini</label>
+                            <input
+                                v-model.number="agendaEdits[item.key].last_number"
+                                type="number"
+                                min="0"
+                                class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-mono"
+                            />
+                            <p class="text-[10px] text-slate-400 mt-0.5">Surat berikutnya akan memakai nomor urut counter + 1.</p>
+                        </div>
+                        <div class="flex items-center gap-2 pt-1">
+                            <button
+                                @click="saveAgendaCounter(item.key)"
+                                class="px-3.5 py-2 bg-sky-500 hover:bg-sky-600 text-white rounded-xl text-xs font-semibold"
+                            >
+                                Simpan Format &amp; Counter
+                            </button>
+                            <span v-if="agendaNotices[item.key]" class="text-emerald-700 font-semibold">{{ agendaNotices[item.key] }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- Immutable Audit Logs -->
         <div v-if="activeTab === 'audit'" class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -560,17 +883,19 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import api from '@/services/api';
 import { useAuthStore } from '@/stores/auth';
 import { useBrandingStore } from '@/stores/branding';
 import PaginationBar from '@/components/PaginationBar.vue';
+import LetterheadTemplatePanel from '@/components/LetterheadTemplatePanel.vue';
 
 const auth = useAuthStore();
 const branding = useBrandingStore();
-const activeTab = ref(auth.isSuperAdmin ? 'branding' : 'audit');
+const canManageTemplates = computed(() => ['super_admin', 'tu'].includes(auth.role));
+const activeTab = ref(auth.isSuperAdmin ? 'branding' : auth.role === 'tu' ? 'letterhead' : 'audit');
 
-const brandForm = reactive({ org_name: '', org_tagline: '', logo: null });
+const brandForm = reactive({ org_name: '', org_tagline: '', show_demo_login: true, logo: null });
 const logoPreview = ref(null);
 const brandNotice = ref('');
 
@@ -585,6 +910,7 @@ const saveBranding = async () => {
     const fd = new FormData();
     fd.append('org_name', brandForm.org_name || 'E-Correspondence');
     fd.append('org_tagline', brandForm.org_tagline || '');
+    fd.append('show_demo_login', brandForm.show_demo_login ? '1' : '0');
     if (brandForm.logo) fd.append('logo', brandForm.logo);
 
     await branding.updateBranding(fd);
@@ -605,10 +931,15 @@ const tabs = computed(() => {
     const list = [];
     if (auth.isSuperAdmin) {
         list.push({ id: 'branding', label: 'Logo & Identitas' });
+        list.push({ id: 'letterhead', label: 'Kop & Template Surat' });
+        list.push({ id: 'numbering', label: 'Penomoran Surat' });
         list.push({ id: 'users', label: 'Unit & Pengguna' });
         list.push({ id: 'settings', label: 'API WA & Sistem' });
         list.push({ id: 'notifications', label: 'DLQ & Log Notifikasi' });
         list.push({ id: 'license', label: 'Lisensi Server' });
+    } else if (canManageTemplates.value) {
+        list.push({ id: 'letterhead', label: 'Kop & Template Surat' });
+        list.push({ id: 'numbering', label: 'Penomoran Surat' });
     }
     list.push({ id: 'classifications', label: 'Kode Klasifikasi' });
     list.push({ id: 'audit', label: 'Audit Trail' });
@@ -627,8 +958,33 @@ const notifications = ref([]);
 const notifMeta = ref(null);
 const notifFilters = reactive({ search: '', channel: '', status: '', page: 1, per_page: 15 });
 const waGroups = ref([]);
+const waSessionState = ref(null);
+const selectedWaSessionId = ref(null);
+const newWaSessionName = ref('');
+const waQrResult = ref(null);
+const waQrLoading = ref(false);
+const waPolling = ref(false);
+let waPollTimer = null;
+
+const waTest = reactive({
+    target: '',
+    type: 'text',
+    message: 'Tes koneksi WhatsApp dari Aplikasi Surat.',
+    media_url: '',
+    attachment: null,
+});
+const waTestSending = ref(false);
+const waTestNotice = ref('');
+const waTestError = ref(false);
+
 const settings = reactive({});
 const savedNotice = ref('');
+const agendaStatus = reactive({ incoming: null, outgoing: null });
+const agendaEdits = reactive({
+    incoming: { format: 'AG-SM/{YYYY}/{MM}/{SEQ}', last_number: 0 },
+    outgoing: { format: 'SK/{YYYY}/{MM}/{SEQ}', last_number: 0 },
+});
+const agendaNotices = reactive({ incoming: '', outgoing: '' });
 const licenseInfo = ref(null);
 const licenseText = ref('');
 const licenseKeyInput = ref('');
@@ -712,11 +1068,45 @@ const loadClassifications = async () => {
     classMeta.value = data;
 };
 
+const loadAgendaStatus = async () => {
+    try {
+        const { data } = await api.get('/agenda-numbers/status');
+        agendaStatus.incoming = data.data.incoming;
+        agendaStatus.outgoing = data.data.outgoing;
+        agendaEdits.incoming.format = data.data.incoming.format;
+        agendaEdits.incoming.last_number = data.data.incoming.last_number;
+        agendaEdits.outgoing.format = data.data.outgoing.format;
+        agendaEdits.outgoing.last_number = data.data.outgoing.last_number;
+    } catch {
+        // ignore
+    }
+};
+
+const saveAgendaCounter = async (type) => {
+    try {
+        const payload = {
+            type,
+            format: agendaEdits[type].format,
+            last_number: Number(agendaEdits[type].last_number || 0),
+        };
+        const { data } = await api.post('/agenda-numbers/counter', payload);
+        agendaStatus.incoming = data.data.incoming;
+        agendaStatus.outgoing = data.data.outgoing;
+        agendaEdits[type].format = data.data[type].format;
+        agendaEdits[type].last_number = data.data[type].last_number;
+        agendaNotices[type] = 'Tersimpan!';
+        setTimeout(() => (agendaNotices[type] = ''), 2500);
+    } catch (e) {
+        alert(e.response?.data?.message || 'Gagal memperbarui penomoran surat.');
+    }
+};
+
 const loadBase = async () => {
     const [uRes] = await Promise.all([
         api.get('/units'),
         loadClassifications(),
         loadAuditLogs(),
+        canManageTemplates.value ? loadAgendaStatus() : Promise.resolve(),
     ]);
     units.value = uRes.data.data;
 
@@ -724,6 +1114,8 @@ const loadBase = async () => {
         await branding.fetchBranding();
         brandForm.org_name = branding.orgName;
         brandForm.org_tagline = branding.orgTagline;
+        brandForm.show_demo_login = branding.showDemoLogin;
+        newWaSessionName.value = branding.orgName || 'Surat Instansi';
         const [usrRes, setRes, licRes] = await Promise.all([
             api.get('/users'),
             api.get('/settings'),
@@ -732,7 +1124,7 @@ const loadBase = async () => {
         users.value = usrRes.data.data;
         Object.assign(settings, setRes.data.data);
         licenseInfo.value = licRes.data.data;
-        await loadNotifications();
+        await Promise.all([loadNotifications(), loadWaStatus()]);
     }
 };
 
@@ -825,6 +1217,96 @@ const retryNotification = async (id) => {
     await loadNotifications();
 };
 
+const stopWaPoll = () => {
+    waPolling.value = false;
+    if (waPollTimer) {
+        clearInterval(waPollTimer);
+        waPollTimer = null;
+    }
+};
+
+const loadWaStatus = async () => {
+    try {
+        const { data } = await api.get('/integrations/wa/status');
+        waSessionState.value = data.data;
+        if (data.data.sessions?.length) {
+            selectedWaSessionId.value = data.data.sessions[0].id;
+        }
+        if (data.data.connected && waPolling.value) {
+            stopWaPoll();
+        }
+    } catch {
+        // ignore if WA CRM not configured yet
+    }
+};
+
+const createNewWaSession = async () => {
+    waQrLoading.value = true;
+    try {
+        const { data } = await api.post('/integrations/wa/session', {
+            name: newWaSessionName.value.trim(),
+        });
+        settings.wa_crm_session_id = String(data.data?.session?.id || '');
+        waSessionState.value = data.data?.status || null;
+        await fetchWaQr(true);
+    } catch (e) {
+        alert(e.response?.data?.message || 'Gagal membuat sesi WA baru.');
+    } finally {
+        waQrLoading.value = false;
+    }
+};
+
+const fetchWaQr = async (startPolling = false) => {
+    waQrLoading.value = true;
+    try {
+        const { data } = await api.get('/integrations/wa/qr', {
+            params: selectedWaSessionId.value ? { session_id: selectedWaSessionId.value } : {},
+        });
+        waQrResult.value = data.data;
+        if (data.data?.status === 'connected') {
+            stopWaPoll();
+            await loadWaStatus();
+        } else if (startPolling && data.data?.qr_data_uri && !waPollTimer) {
+            waPolling.value = true;
+            waPollTimer = setInterval(() => fetchWaQr(false), 5000);
+        }
+    } catch (e) {
+        alert(e.response?.data?.message || 'Gagal mengambil QR WhatsApp.');
+    } finally {
+        waQrLoading.value = false;
+    }
+};
+
+const sendWaTestMessage = async () => {
+    if (!waTest.target.trim()) {
+        alert('Nomor WA / JID grup tujuan wajib diisi.');
+        return;
+    }
+    waTestSending.value = true;
+    waTestNotice.value = '';
+    waTestError.value = false;
+    try {
+        const fd = new FormData();
+        fd.append('target', waTest.target.trim());
+        fd.append('type', waTest.type);
+        if (waTest.message) fd.append('message', waTest.message);
+        if (waTest.media_url) fd.append('media_url', waTest.media_url);
+        if (waTest.attachment) fd.append('attachment', waTest.attachment);
+
+        const { data } = await api.post('/integrations/wa/test', fd);
+        waTestNotice.value = data.message;
+        waTest.attachment = null;
+        await loadNotifications();
+    } catch (e) {
+        waTestError.value = true;
+        waTestNotice.value = e.response?.data?.message || 'Gagal mengirim pesan tes WA.';
+    } finally {
+        waTestSending.value = false;
+    }
+};
+
+onBeforeUnmount(stopWaPoll);
+
 const fetchWaGroups = async () => {
     try {
         const { data } = await api.get('/integrations/wa/groups');
@@ -856,6 +1338,7 @@ const createClassification = async () => {
 const saveSettings = async () => {
     await api.put('/settings', { settings });
     savedNotice.value = 'Tersimpan!';
+    await loadWaStatus();
     setTimeout(() => (savedNotice.value = ''), 2500);
 };
 

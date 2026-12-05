@@ -24,24 +24,26 @@ class BrandingMobileSummaryTest extends TestCase
         // Public branding endpoint
         $this->getJson('/api/branding')
             ->assertOk()
-            ->assertJsonStructure(['data' => ['org_name', 'org_tagline', 'logo_url']]);
+            ->assertJsonStructure(['data' => ['org_name', 'org_tagline', 'logo_url', 'show_demo_login']]);
 
         // Non-admin cannot update branding
         $this->actingAs($tu)->post('/api/settings/branding', [
             'org_name' => 'Unauthorized',
         ])->assertStatus(403);
 
-        // Super Admin uploads logo + updates name/tagline
+        // Super Admin uploads logo + updates name/tagline + hides demo login for production
         $logo = UploadedFile::fake()->image('instansi-logo.png', 200, 200);
         $res = $this->actingAs($admin)->post('/api/settings/branding', [
             'org_name' => 'Sekretariat Daerah',
             'org_tagline' => 'Digital & Terpercaya',
+            'show_demo_login' => 0,
             'logo' => $logo,
         ]);
 
         $res->assertOk()
             ->assertJsonPath('data.org_name', 'Sekretariat Daerah')
-            ->assertJsonPath('data.org_tagline', 'Digital & Terpercaya');
+            ->assertJsonPath('data.org_tagline', 'Digital & Terpercaya')
+            ->assertJsonPath('data.show_demo_login', false);
 
         $logoUrl = $res->json('data.logo_url');
         $this->assertNotNull($logoUrl);

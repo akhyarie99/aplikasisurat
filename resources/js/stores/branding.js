@@ -6,6 +6,7 @@ export const useBrandingStore = defineStore('branding', {
         orgName: 'E-Correspondence',
         orgTagline: 'Mudah, Cepat dan Terpercaya',
         logoUrl: null,
+        showDemoLogin: false,
         uiMode: localStorage.getItem('ecorr_ui_mode') || 'auto', // auto | mobile
         counts: {
             incoming: 0,
@@ -30,6 +31,7 @@ export const useBrandingStore = defineStore('branding', {
                 this.orgName = data.data.org_name || 'E-Correspondence';
                 this.orgTagline = data.data.org_tagline || 'Mudah, Cepat dan Terpercaya';
                 this.logoUrl = data.data.logo_url || null;
+                this.showDemoLogin = Boolean(data.data.show_demo_login);
                 this.loaded = true;
             } catch {
                 // ignore
@@ -49,6 +51,7 @@ export const useBrandingStore = defineStore('branding', {
             this.orgName = data.data.org_name;
             this.orgTagline = data.data.org_tagline;
             this.logoUrl = data.data.logo_url;
+            this.showDemoLogin = Boolean(data.data.show_demo_login);
             return data.data;
         },
         async resetLogo() {

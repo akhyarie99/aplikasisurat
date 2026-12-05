@@ -45,10 +45,15 @@ Route::middleware(['auth:sanctum', 'magic.scope'])->group(function () {
     Route::delete('/contacts/{contact}', [ContactController::class, 'destroy'])
         ->middleware('role:super_admin,tu');
 
-    // Templates management
+    // Templates & Letterhead management
+    Route::get('/letterhead', [MasterConfigController::class, 'letterhead']);
+    Route::post('/letterhead', [MasterConfigController::class, 'updateLetterhead'])
+        ->middleware('role:super_admin,tu');
     Route::post('/templates', [MasterConfigController::class, 'storeTemplate'])
         ->middleware('role:super_admin,tu');
     Route::put('/templates/{letterTemplate}', [MasterConfigController::class, 'updateTemplate'])
+        ->middleware('role:super_admin,tu');
+    Route::delete('/templates/{letterTemplate}', [MasterConfigController::class, 'destroyTemplate'])
         ->middleware('role:super_admin,tu');
 
     // Incoming Correspondence & Unit Tracking
@@ -75,6 +80,8 @@ Route::middleware(['auth:sanctum', 'magic.scope'])->group(function () {
     Route::get('/outgoing', [OutgoingLetterController::class, 'index']);
     Route::post('/outgoing', [OutgoingLetterController::class, 'store']);
     Route::get('/outgoing/{correspondence}', [OutgoingLetterController::class, 'show']);
+    Route::put('/outgoing/{correspondence}', [OutgoingLetterController::class, 'update']);
+    Route::delete('/outgoing/{correspondence}', [OutgoingLetterController::class, 'destroy']);
     Route::post('/outgoing/{correspondence}/submit', [OutgoingLetterController::class, 'submitApproval']);
     Route::post('/outgoing/{correspondence}/upload-file', [OutgoingLetterController::class, 'uploadFile']);
     Route::post('/outgoing/{correspondence}/approve', [OutgoingLetterController::class, 'approve']);
@@ -85,12 +92,24 @@ Route::middleware(['auth:sanctum', 'magic.scope'])->group(function () {
 
     // Digital Archive & Retention
     Route::get('/archive', [ArchiveController::class, 'index']);
+    Route::get('/archive/{correspondence}', [ArchiveController::class, 'show']);
     Route::post('/correspondences/{correspondence}/archive', [ArchiveController::class, 'archive'])
         ->middleware('role:super_admin,tu,pimpinan');
+    Route::post('/correspondences/{correspondence}/unarchive', [ArchiveController::class, 'unarchive'])
+        ->middleware('role:super_admin,tu,pimpinan');
+    Route::put('/correspondences/{correspondence}/archive-meta', [ArchiveController::class, 'updateMeta'])
+        ->middleware('role:super_admin,tu,pimpinan');
+    Route::delete('/archive/{correspondence}', [ArchiveController::class, 'destroy'])
+        ->middleware('role:super_admin');
 
     // Executive Analytics & Reports Export
+    Route::get('/agenda-numbers/status', [MasterConfigController::class, 'agendaStatus']);
+    Route::post('/agenda-numbers/counter', [MasterConfigController::class, 'updateAgendaCounter'])
+        ->middleware('role:super_admin,tu');
+
     Route::middleware('role:super_admin,tu,sekretaris,pimpinan')->group(function () {
         Route::get('/analytics/dashboard', [AnalyticsReportController::class, 'dashboard']);
+        Route::get('/analytics/traffic', [AnalyticsReportController::class, 'traffic']);
         Route::get('/reports/agenda/export', [AnalyticsReportController::class, 'export']);
     });
 
@@ -119,6 +138,10 @@ Route::middleware(['auth:sanctum', 'magic.scope'])->group(function () {
         Route::delete('/settings/branding/logo', [BrandingController::class, 'destroyLogo']);
 
         Route::get('/integrations/wa/groups', [IntegrationController::class, 'waGroups']);
+        Route::get('/integrations/wa/status', [IntegrationController::class, 'waStatus']);
+        Route::get('/integrations/wa/qr', [IntegrationController::class, 'waQr']);
+        Route::post('/integrations/wa/session', [IntegrationController::class, 'createWaSession']);
+        Route::post('/integrations/wa/test', [IntegrationController::class, 'waTestSend']);
         Route::get('/notifications/logs', [IntegrationController::class, 'notificationLogs']);
         Route::post('/notifications/logs/{notificationLog}/retry', [IntegrationController::class, 'retryNotification']);
 

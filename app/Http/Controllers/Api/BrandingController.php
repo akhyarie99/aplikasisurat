@@ -22,11 +22,17 @@ class BrandingController extends Controller
         $logoFilename = SystemSetting::getValue('org_logo_filename');
         $logoUrl = $logoFilename ? url('/branding/logo/' . $logoFilename) : null;
 
+        $rawShowDemo = SystemSetting::getValue('show_demo_login', null);
+        $showDemoLogin = $rawShowDemo === null
+            ? ! app()->environment('production')
+            : filter_var($rawShowDemo, FILTER_VALIDATE_BOOL);
+
         return response()->json([
             'data' => [
                 'org_name' => (string) SystemSetting::getValue('org_name', 'E-Correspondence'),
                 'org_tagline' => (string) SystemSetting::getValue('org_tagline', 'Mudah, Cepat dan Terpercaya'),
                 'logo_url' => $logoUrl,
+                'show_demo_login' => $showDemoLogin,
             ],
         ]);
     }
@@ -37,10 +43,16 @@ class BrandingController extends Controller
             'org_name' => ['required', 'string', 'max:100'],
             'org_tagline' => ['nullable', 'string', 'max:140'],
             'logo' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp', 'max:2048'],
+            'show_demo_login' => ['nullable', 'boolean'],
         ]);
 
         SystemSetting::setValue('org_name', $data['org_name'], 'branding');
         SystemSetting::setValue('org_tagline', $data['org_tagline'] ?? 'Mudah, Cepat dan Terpercaya', 'branding');
+
+        if ($request->has('show_demo_login')) {
+            $enabled = filter_var($request->input('show_demo_login'), FILTER_VALIDATE_BOOL);
+            SystemSetting::setValue('show_demo_login', $enabled ? '1' : '0', 'branding');
+        }
 
         if ($request->hasFile('logo')) {
             $oldFile = SystemSetting::getValue('org_logo_filename');

@@ -151,4 +151,85 @@ class Stage3WaEmailTest extends TestCase
         $this->actingAs($admin)->postJson("/api/notifications/logs/{$log->id}/retry")->assertOk();
         $this->assertDatabaseHas('notification_logs', ['id' => $log->id, 'status' => 'sent']);
     }
+
+    public function test_wa_session_status_qr_scan_and_manual_test_send_text_image_pdf(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        SystemSetting::setValue('wa_crm_api_key', 'wacrm_test_key', 'wa');
+
+        $admin = User::where('email', 'admin@surat.local')->first();
+        $tu = User::where('email', 'tu@surat.local')->first();
+
+        Http::fake([
+            'https://crm.waresponder.com/api/v1/sessions' => Http::sequence()
+                ->push([
+                    ['id' => 18, 'name' => 'Instansi A', 'status' => 'disconnected', 'phone_number' => '628111'],
+                    ['id' => 99, 'name' => 'Klien Lain Rahasia', 'status' => 'connected', 'phone_number' => '628999999'],
+                ], 200)
+                ->push([
+                    'data' => ['id' => 77, 'name' => 'Surat Sekolah Baru', 'status' => 'qr'],
+                ], 201),
+            'https://crm.waresponder.com/api/v1/sessions/77' => Http::response([
+                'id' => 77, 'name' => 'Surat Sekolah Baru', 'status' => 'qr', 'phone_number' => null,
+            ], 200),
+            'https://crm.waresponder.com/api/v1/sessions/77/qr' => Http::response([
+                'status' => 'qr',
+                'qr' => '2@SAMPLE_BAILEYS_QR_STRING',
+            ], 200),
+            'https://crm.waresponder.com/api/v1/messages/send' => Http::response([
+                'data' => ['id' => 'wa_test_123'],
+            ], 200),
+        ]);
+
+        // RBAC check
+        $this->actingAs($tu)->getJson('/api/integrations/wa/status')->assertStatus(403);
+        $this->actingAs($tu)->postJson('/api/integrations/wa/test', ['target' => '081234', 'type' => 'text', 'message' => 'hi'])->assertStatus(403);
+
+        // Multi-session key without pin hides unrelated client phone numbers
+        $this->actingAs($admin)->getJson('/api/integrations/wa/status')
+            ->assertOk()
+            ->assertJsonPath('data.requires_pin', true)
+            ->assertJsonCount(0, 'data.sessions');
+
+        // Creating a dedicated session automatically pins wa_crm_session_id and shows only that session
+        $this->actingAs($admin)->postJson('/api/integrations/wa/session', [
+            'name' => 'Surat Sekolah Baru',
+        ])->assertCreated()
+            ->assertJsonPath('data.status.pinned', true)
+            ->assertJsonPath('data.status.sessions.0.id', 77);
+
+        $qrRes = $this->actingAs($admin)->getJson('/api/integrations/wa/qr')
+            ->assertOk()
+            ->assertJsonPath('data.status', 'qr');
+        $this->assertStringStartsWith('data:image/png;base64,', (string) $qrRes->json('data.qr_data_uri'));
+
+        // Test 1: Text message
+        $this->actingAs($admin)->postJson('/api/integrations/wa/test', [
+            'target' => '082323026919',
+            'type' => 'text',
+            'message' => 'Halo tes text WA',
+        ])->assertOk();
+
+        // Test 2: Uploaded PNG image (sent via base64 data URI)
+        $img = UploadedFile::fake()->image('banner-tes.png', 100, 100);
+        $this->actingAs($admin)->post('/api/integrations/wa/test', [
+            'target' => '082323026919',
+            'type' => 'image',
+            'message' => 'Caption gambar tes',
+            'attachment' => $img,
+        ])->assertOk();
+
+        // Test 3: Uploaded PDF document (sent via base64 data URI)
+        $pdf = UploadedFile::fake()->createWithContent('lampiran-tes.pdf', "%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF");
+        $this->actingAs($admin)->post('/api/integrations/wa/test', [
+            'target' => '1203630001@g.us',
+            'type' => 'document',
+            'message' => 'Caption PDF tes',
+            'attachment' => $pdf,
+        ])->assertOk();
+
+        Http::assertSent(fn ($req) => ($req->data()['type'] ?? null) === 'text' && ($req->data()['phone'] ?? null) === '6282323026919');
+        Http::assertSent(fn ($req) => ($req->data()['type'] ?? null) === 'image' && str_starts_with((string) ($req->data()['base64'] ?? ''), 'data:image/'));
+        Http::assertSent(fn ($req) => ($req->data()['type'] ?? null) === 'document' && str_starts_with((string) ($req->data()['base64'] ?? ''), 'data:application/pdf;base64,'));
+    }
 }
