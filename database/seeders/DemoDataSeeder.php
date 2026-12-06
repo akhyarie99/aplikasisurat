@@ -26,10 +26,26 @@ class DemoDataSeeder extends Seeder
 {
     public function run(): void
     {
-        $this->call(DatabaseSeeder::class);
+        // Only run full DatabaseSeeder on an empty installation so existing
+        // custom admin accounts, passwords, and WA/branding settings are preserved.
+        if (Unit::count() === 0 || User::count() === 0) {
+            $this->call(DatabaseSeeder::class);
+        } else {
+            if (\App\Models\ClassificationCode::count() === 0) {
+                $this->call(ClassificationCodeSeeder::class);
+            }
+            if (LetterTemplate::count() === 0) {
+                $this->call(LetterTemplateSeeder::class);
+            }
+            if (Contact::count() === 0) {
+                $this->call(ContactSeeder::class);
+            }
+        }
 
-        SystemSetting::setValue('wa_crm_base_url', env('WA_CRM_BASE_URL', 'https://crm.waresponder.com/api/v1'), 'wa');
-        if (env('WA_CRM_API_KEY')) {
+        if (empty(SystemSetting::getValue('wa_crm_base_url'))) {
+            SystemSetting::setValue('wa_crm_base_url', env('WA_CRM_BASE_URL', 'https://crm.waresponder.com/api/v1'), 'wa');
+        }
+        if (empty(SystemSetting::getValue('wa_crm_api_key')) && env('WA_CRM_API_KEY')) {
             SystemSetting::setValue('wa_crm_api_key', env('WA_CRM_API_KEY'), 'wa');
         }
 
@@ -39,12 +55,12 @@ class DemoDataSeeder extends Seeder
             return;
         }
 
-        $tu = User::where('email', 'tu@surat.local')->first();
-        $sek = User::where('email', 'sekretaris@surat.local')->first();
-        $pimpinan = User::where('email', 'pimpinan@surat.local')->first();
-        $progUser = User::where('email', 'program@surat.local')->first();
-        $keuUser = User::where('email', 'keuangan@surat.local')->first();
-        $tiUser = User::where('email', 'ti@surat.local')->first();
+        $tu = User::where('email', 'tu@surat.local')->first() ?? User::where('role', User::ROLE_TU)->first();
+        $sek = User::where('email', 'sekretaris@surat.local')->first() ?? User::where('role', User::ROLE_SEKRETARIS)->first();
+        $pimpinan = User::where('email', 'pimpinan@surat.local')->first() ?? User::where('role', User::ROLE_PIMPINAN)->first();
+        $progUser = User::where('email', 'program@surat.local')->first() ?? User::where('role', User::ROLE_UNIT_USER)->first();
+        $keuUser = User::where('email', 'keuangan@surat.local')->first() ?? $progUser;
+        $tiUser = User::where('email', 'ti@surat.local')->first() ?? $progUser;
 
         $progUnit = Unit::where('code', 'PROG')->first();
         $keuUnit = Unit::where('code', 'KEU')->first();
