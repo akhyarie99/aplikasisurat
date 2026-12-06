@@ -21,6 +21,22 @@ export const useBrandingStore = defineStore('branding', {
         loaded: false,
     }),
     actions: {
+        applyDocumentMeta() {
+            if (typeof document === 'undefined') return;
+            const name = this.orgName || 'E-Correspondence';
+            const tagline = this.orgTagline || '';
+            document.title = tagline ? `${name} — ${tagline}` : name;
+
+            if (this.logoUrl) {
+                let link = document.querySelector("link[rel~='icon']");
+                if (!link) {
+                    link = document.createElement('link');
+                    link.rel = 'icon';
+                    document.head.appendChild(link);
+                }
+                link.href = this.logoUrl;
+            }
+        },
         setUiMode(mode) {
             this.uiMode = mode;
             localStorage.setItem('ecorr_ui_mode', mode);
@@ -33,6 +49,7 @@ export const useBrandingStore = defineStore('branding', {
                 this.logoUrl = data.data.logo_url || null;
                 this.showDemoLogin = Boolean(data.data.show_demo_login);
                 this.loaded = true;
+                this.applyDocumentMeta();
             } catch {
                 // ignore
             }
@@ -52,11 +69,13 @@ export const useBrandingStore = defineStore('branding', {
             this.orgTagline = data.data.org_tagline;
             this.logoUrl = data.data.logo_url;
             this.showDemoLogin = Boolean(data.data.show_demo_login);
+            this.applyDocumentMeta();
             return data.data;
         },
         async resetLogo() {
             const { data } = await api.delete('/settings/branding/logo');
             this.logoUrl = data.data.logo_url;
+            this.applyDocumentMeta();
             return data.data;
         },
     },
