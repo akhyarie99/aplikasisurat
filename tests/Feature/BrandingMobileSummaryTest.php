@@ -24,7 +24,7 @@ class BrandingMobileSummaryTest extends TestCase
         // Public branding endpoint
         $this->getJson('/api/branding')
             ->assertOk()
-            ->assertJsonStructure(['data' => ['org_name', 'org_tagline', 'logo_url', 'show_demo_login']]);
+            ->assertJsonStructure(['data' => ['org_name', 'org_tagline', 'logo_url', 'show_demo_login', 'login_footer_text']]);
 
         // Non-admin cannot update branding
         $this->actingAs($tu)->post('/api/settings/branding', [
@@ -37,13 +37,22 @@ class BrandingMobileSummaryTest extends TestCase
             'org_name' => 'Sekretariat Daerah',
             'org_tagline' => 'Digital & Terpercaya',
             'show_demo_login' => 0,
+            'login_footer_text' => 'Powered By : Al Azhar Cilacap',
             'logo' => $logo,
         ]);
 
         $res->assertOk()
             ->assertJsonPath('data.org_name', 'Sekretariat Daerah')
             ->assertJsonPath('data.org_tagline', 'Digital & Terpercaya')
-            ->assertJsonPath('data.show_demo_login', false);
+            ->assertJsonPath('data.show_demo_login', false)
+            ->assertJsonPath('data.login_footer_text', 'Powered By : Al Azhar Cilacap');
+
+        // Clearing login_footer_text persists empty string instead of reverting to default
+        $this->actingAs($admin)->post('/api/settings/branding', [
+            'org_name' => 'Sekretariat Daerah',
+            'org_tagline' => 'Digital & Terpercaya',
+            'login_footer_text' => '',
+        ])->assertOk()->assertJsonPath('data.login_footer_text', '');
 
         $logoUrl = $res->json('data.logo_url');
         $this->assertNotNull($logoUrl);

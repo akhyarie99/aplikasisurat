@@ -62,18 +62,13 @@
                 </div>
             </div>
 
-            <div class="mt-6 pt-4 border-t border-slate-100 text-center space-y-1">
+            <div v-if="branding.loginFooterText" class="mt-6 pt-4 border-t border-slate-100 text-center space-y-1">
                 <p class="text-[11px] text-slate-500 flex items-center justify-center gap-1">
                     <span>Made with</span>
                     <Heart class="w-3.5 h-3.5 text-rose-500 fill-rose-500 inline-block" />
                 </p>
                 <p class="text-[11px] font-semibold text-slate-600">
-                    Powered By : Al Akhyarie (<a
-                        href="https://wa.me/6282323026919"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="text-sky-600 hover:text-sky-700 hover:underline transition"
-                    >082323026919</a>)
+                    {{ branding.loginFooterText }}
                 </p>
             </div>
         </div>

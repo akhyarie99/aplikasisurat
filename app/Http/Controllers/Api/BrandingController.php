@@ -27,12 +27,18 @@ class BrandingController extends Controller
             ? ! app()->environment('production')
             : filter_var($rawShowDemo, FILTER_VALIDATE_BOOL);
 
+        $rawFooter = SystemSetting::getValue('login_footer_text', null);
+        $loginFooterText = $rawFooter === null
+            ? 'Powered By : Al Akhyarie (082323026919)'
+            : (string) $rawFooter;
+
         return response()->json([
             'data' => [
                 'org_name' => (string) SystemSetting::getValue('org_name', 'E-Correspondence'),
                 'org_tagline' => (string) SystemSetting::getValue('org_tagline', 'Mudah, Cepat dan Terpercaya'),
                 'logo_url' => $logoUrl,
                 'show_demo_login' => $showDemoLogin,
+                'login_footer_text' => $loginFooterText,
             ],
         ]);
     }
@@ -44,6 +50,7 @@ class BrandingController extends Controller
             'org_tagline' => ['nullable', 'string', 'max:140'],
             'logo' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp', 'max:2048'],
             'show_demo_login' => ['nullable', 'boolean'],
+            'login_footer_text' => ['nullable', 'string', 'max:160'],
         ]);
 
         SystemSetting::setValue('org_name', $data['org_name'], 'branding');
@@ -52,6 +59,10 @@ class BrandingController extends Controller
         if ($request->has('show_demo_login')) {
             $enabled = filter_var($request->input('show_demo_login'), FILTER_VALIDATE_BOOL);
             SystemSetting::setValue('show_demo_login', $enabled ? '1' : '0', 'branding');
+        }
+
+        if ($request->exists('login_footer_text')) {
+            SystemSetting::setValue('login_footer_text', trim((string) ($data['login_footer_text'] ?? '')), 'branding');
         }
 
         if ($request->hasFile('logo')) {

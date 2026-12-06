@@ -54,6 +54,11 @@
                     <label class="block text-xs font-medium text-slate-600 mb-1">Tagline</label>
                     <input v-model="brandForm.org_tagline" class="w-full px-3.5 py-2 border rounded-xl" placeholder="Mudah, Cepat dan Terpercaya" />
                 </div>
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Teks Footer Halaman Login</label>
+                    <input v-model="brandForm.login_footer_text" class="w-full px-3.5 py-2 border rounded-xl" placeholder="Contoh: Powered By : Al Azhar Cilacap (kosongkan untuk sembunyikan)" />
+                    <p class="text-[11px] text-slate-400 mt-1">Ditampilkan di bagian bawah kartu login. Kosongkan jika ingin menyembunyikan footer.</p>
+                </div>
                 <div class="sm:col-span-2 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-start justify-between gap-3">
                     <div>
                         <div class="text-xs font-semibold text-slate-800">Tampilkan Akun Demo Cepat di Halaman Login</div>
@@ -895,7 +900,7 @@ const branding = useBrandingStore();
 const canManageTemplates = computed(() => ['super_admin', 'tu'].includes(auth.role));
 const activeTab = ref(auth.isSuperAdmin ? 'branding' : auth.role === 'tu' ? 'letterhead' : 'audit');
 
-const brandForm = reactive({ org_name: '', org_tagline: '', show_demo_login: true, logo: null });
+const brandForm = reactive({ org_name: '', org_tagline: '', login_footer_text: '', show_demo_login: true, logo: null });
 const logoPreview = ref(null);
 const brandNotice = ref('');
 
@@ -910,6 +915,7 @@ const saveBranding = async () => {
     const fd = new FormData();
     fd.append('org_name', brandForm.org_name || 'E-Correspondence');
     fd.append('org_tagline', brandForm.org_tagline || '');
+    fd.append('login_footer_text', brandForm.login_footer_text ?? '');
     fd.append('show_demo_login', brandForm.show_demo_login ? '1' : '0');
     if (brandForm.logo) fd.append('logo', brandForm.logo);
 
@@ -1114,6 +1120,7 @@ const loadBase = async () => {
         await branding.fetchBranding();
         brandForm.org_name = branding.orgName;
         brandForm.org_tagline = branding.orgTagline;
+        brandForm.login_footer_text = branding.loginFooterText;
         brandForm.show_demo_login = branding.showDemoLogin;
         newWaSessionName.value = branding.orgName || 'Surat Instansi';
         const [usrRes, setRes, licRes] = await Promise.all([

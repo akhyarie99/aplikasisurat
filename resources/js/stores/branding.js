@@ -7,6 +7,7 @@ export const useBrandingStore = defineStore('branding', {
         orgTagline: 'Mudah, Cepat dan Terpercaya',
         logoUrl: null,
         showDemoLogin: false,
+        loginFooterText: 'Powered By : Al Akhyarie (082323026919)',
         uiMode: localStorage.getItem('ecorr_ui_mode') || 'auto', // auto | mobile
         counts: {
             incoming: 0,
@@ -48,6 +49,7 @@ export const useBrandingStore = defineStore('branding', {
                 this.orgTagline = data.data.org_tagline || 'Mudah, Cepat dan Terpercaya';
                 this.logoUrl = data.data.logo_url || null;
                 this.showDemoLogin = Boolean(data.data.show_demo_login);
+                this.loginFooterText = data.data.login_footer_text ?? '';
                 this.loaded = true;
                 this.applyDocumentMeta();
             } catch {
@@ -69,6 +71,7 @@ export const useBrandingStore = defineStore('branding', {
             this.orgTagline = data.data.org_tagline;
             this.logoUrl = data.data.logo_url;
             this.showDemoLogin = Boolean(data.data.show_demo_login);
+            this.loginFooterText = data.data.login_footer_text ?? '';
             this.applyDocumentMeta();
             return data.data;
         },
