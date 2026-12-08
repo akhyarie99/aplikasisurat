@@ -22,6 +22,9 @@ class SystemSettingSeeder extends Seeder
             'biasa' => 7,
             'rahasia' => 2,
         ], 'sla');
+        SystemSetting::setValue('sla_reminders_enabled', true, 'sla');
+        SystemSetting::setValue('sla_escalate_to_leader', true, 'sla');
+        SystemSetting::setValue('sla_max_escalation_level', 3, 'sla');
         SystemSetting::setValue('quiet_hours', [
             'start' => '18:00',
             'end' => '07:00',

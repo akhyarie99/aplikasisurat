@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Disposition;
+use App\Models\SystemSetting;
 use App\Services\NotificationService;
 use App\Support\WorkingHoursHelper;
 use Illuminate\Console\Command;
@@ -14,6 +15,16 @@ class SendDispositionSlaRemindersCommand extends Command
 
     public function handle(NotificationService $notifications): int
     {
+        $enabled = filter_var(SystemSetting::getValue('sla_reminders_enabled', true), FILTER_VALIDATE_BOOL);
+        if (! $enabled) {
+            $this->info('SLA & Escalation reminders are disabled in settings.');
+
+            return self::SUCCESS;
+        }
+
+        $maxEscalationLevel = max(0, (int) SystemSetting::getValue('sla_max_escalation_level', 3));
+        $escalateToLeader = filter_var(SystemSetting::getValue('sla_escalate_to_leader', true), FILTER_VALIDATE_BOOL);
+
         $type = $this->option('type');
         $tz = config('correspondence.quiet_hours.timezone', 'Asia/Jakarta');
         $nowLocal = now($tz);
@@ -103,10 +114,11 @@ class SendDispositionSlaRemindersCommand extends Command
             }
 
             // Overdue & Eskalasi (H+1 & recurring every 24h / 8 working hours)
-            if (in_array($type, ['all', 'overdue'], true) && $disp->due_at->lt(now())) {
+            if (in_array($type, ['all', 'overdue'], true) && $maxEscalationLevel > 0 && $disp->due_at->lt(now())) {
                 $hoursOverdue = now()->diffInHours($disp->due_at, true);
-                $canEscalate = $disp->last_escalated_at === null
-                    || WorkingHoursHelper::workingHoursBetween($disp->last_escalated_at, now()) >= 8.0;
+                $canEscalate = $disp->escalation_level < $maxEscalationLevel
+                    && ($disp->last_escalated_at === null
+                        || WorkingHoursHelper::workingHoursBetween($disp->last_escalated_at, now()) >= 8.0);
 
                 if ($hoursOverdue >= 24 && $canEscalate) {
                     $newLevel = $disp->escalation_level + 1;
@@ -128,7 +140,7 @@ class SendDispositionSlaRemindersCommand extends Command
                     }
 
                     $leader = $disp->fromUser;
-                    if ($leader && $leader->id !== $pic->id) {
+                    if ($escalateToLeader && $leader && $leader->id !== $pic->id) {
                         if ($leader->phone) {
                             $notifications->queueWa($leader->phone, 'escalation.overdue.leader', 'text', ['body' => $alertMsg], $letter->id, "wa:esc_lead:{$disp->id}:lv{$newLevel}", null, true, true);
                         }

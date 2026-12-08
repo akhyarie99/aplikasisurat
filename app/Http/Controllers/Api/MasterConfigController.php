@@ -236,6 +236,12 @@ class MasterConfigController extends Controller
 
     public function settings(): JsonResponse
     {
+        $defaults = [
+            'sla_reminders_enabled' => true,
+            'sla_escalate_to_leader' => true,
+            'sla_max_escalation_level' => 3,
+        ];
+
         $settings = SystemSetting::all()->mapWithKeys(function (SystemSetting $item) {
             $decoded = json_decode((string) $item->value, true);
             $val = json_last_error() === JSON_ERROR_NONE ? $decoded : $item->value;
@@ -247,7 +253,7 @@ class MasterConfigController extends Controller
             return [$item->key => $val];
         });
 
-        return response()->json(['data' => $settings]);
+        return response()->json(['data' => array_merge($defaults, $settings->toArray())]);
     }
 
     public function updateSettings(Request $request): JsonResponse
@@ -260,7 +266,17 @@ class MasterConfigController extends Controller
             if ($key === 'wa_crm_api_key' && is_string($value) && str_contains($value, '****')) {
                 continue;
             }
-            $group = str_starts_with($key, 'wa_') ? 'wa' : (str_starts_with($key, 'agenda_') ? 'agenda' : 'general');
+            if (in_array($key, ['sla_reminders_enabled', 'sla_escalate_to_leader'], true)) {
+                $value = filter_var($value, FILTER_VALIDATE_BOOL);
+            } elseif ($key === 'sla_max_escalation_level') {
+                $value = max(0, min(20, (int) $value));
+            }
+            $group = match (true) {
+                str_starts_with($key, 'wa_') => 'wa',
+                str_starts_with($key, 'agenda_') => 'agenda',
+                str_starts_with($key, 'sla_') => 'sla',
+                default => 'general',
+            };
             $setting = SystemSetting::setValue((string) $key, $value, $group);
             AuditService::log('setting.updated', $setting, null, ['key' => $key]);
         }

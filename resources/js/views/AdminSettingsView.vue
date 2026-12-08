@@ -207,6 +207,38 @@
                             </button>
                         </div>
                     </div>
+                    <div class="md:col-span-2 pt-3 border-t border-slate-100 space-y-3">
+                        <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Pengaturan Pengingat &amp; Eskalasi SLA Disposisi</div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <label class="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50/70 cursor-pointer">
+                                <input v-model="settings.sla_reminders_enabled" type="checkbox" class="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                                <span class="text-xs leading-relaxed">
+                                    <span class="block font-semibold text-slate-800">Aktifkan Pengingat &amp; Eskalasi SLA</span>
+                                    <span class="text-slate-500">Matikan jika sementara tidak ingin mengirim pengingat tenggat &amp; keterlambatan via WA/Email.</span>
+                                </span>
+                            </label>
+                            <label class="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50/70 cursor-pointer">
+                                <input v-model="settings.sla_escalate_to_leader" type="checkbox" class="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                                <span class="text-xs leading-relaxed">
+                                    <span class="block font-semibold text-slate-800">Kirim Eskalasi Overdue ke Pimpinan</span>
+                                    <span class="text-slate-500">Jika dimatikan, peringatan keterlambatan hanya dikirim ke PIC unit (Pimpinan tidak menerima broadcast eskalasi).</span>
+                                </span>
+                            </label>
+                        </div>
+                        <div class="max-w-xs min-w-0">
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Batas Maksimal Level Eskalasi Overdue</label>
+                            <input
+                                v-model.number="settings.sla_max_escalation_level"
+                                type="number"
+                                min="0"
+                                max="20"
+                                class="w-full px-3 py-2 border rounded-lg text-sm font-mono"
+                            />
+                            <p class="text-[11px] text-slate-500 mt-1">
+                                Contoh: <strong>3</strong> berarti eskalasi berhenti setelah Level 3. Isi <strong>0</strong> untuk menonaktifkan eskalasi overdue.
+                            </p>
+                        </div>
+                    </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-3">
                     <button @click="saveSettings" class="w-full sm:w-auto px-4 py-2.5 sm:py-2 bg-indigo-600 text-white rounded-lg text-xs font-semibold">Simpan Pengaturan</button>
@@ -987,7 +1019,11 @@ const waTestSending = ref(false);
 const waTestNotice = ref('');
 const waTestError = ref(false);
 
-const settings = reactive({});
+const settings = reactive({
+    sla_reminders_enabled: true,
+    sla_escalate_to_leader: true,
+    sla_max_escalation_level: 3,
+});
 const savedNotice = ref('');
 const agendaStatus = reactive({ incoming: null, outgoing: null });
 const agendaEdits = reactive({

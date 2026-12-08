@@ -113,4 +113,77 @@ class Stage5SchedulerTest extends TestCase
 
         Carbon::setTestNow();
     }
+
+    public function test_sla_settings_cap_escalation_level_skip_leader_and_disable_reminders(): void
+    {
+        Mail::fake();
+        $this->seed(DatabaseSeeder::class);
+        SystemSetting::setValue('wa_crm_api_key', 'wacrm_test_key', 'wa');
+
+        $admin = User::where('email', 'admin@surat.local')->first();
+        $tu = User::where('email', 'tu@surat.local')->first();
+        $pimpinan = User::where('email', 'pimpinan@surat.local')->first();
+        $progUser = User::where('email', 'program@surat.local')->first();
+        $progUnit = Unit::where('code', 'PROG')->first();
+
+        // Admin updates SLA controls via API settings endpoint
+        $this->actingAs($admin)->putJson('/api/settings', [
+            'settings' => [
+                'sla_reminders_enabled' => true,
+                'sla_escalate_to_leader' => false,
+                'sla_max_escalation_level' => 2,
+            ],
+        ])->assertOk();
+
+        $this->actingAs($admin)->getJson('/api/settings')
+            ->assertOk()
+            ->assertJsonPath('data.sla_reminders_enabled', true)
+            ->assertJsonPath('data.sla_escalate_to_leader', false)
+            ->assertJsonPath('data.sla_max_escalation_level', 2);
+
+        $letter = Correspondence::create([
+            'type' => Correspondence::TYPE_INCOMING,
+            'agenda_number' => 'AG-SM/2026/12/0099',
+            'subject' => 'Uji Kontrol Eskalasi SLA',
+            'priority' => Correspondence::PRIORITY_PENTING,
+            'status' => Correspondence::STATUS_IN_PROGRESS,
+            'target_leader_id' => $pimpinan->id,
+            'created_by' => $tu->id,
+        ]);
+
+        // Disposition at escalation_level 1 (< max 2): escalates PIC only, NOT leader
+        $disp = Disposition::create([
+            'correspondence_id' => $letter->id,
+            'from_user_id' => $pimpinan->id,
+            'to_user_id' => $progUser->id,
+            'to_unit_id' => $progUnit->id,
+            'instruction_type' => 'Tindak Lanjuti',
+            'due_at' => now()->subDays(3),
+            'status' => Disposition::STATUS_IN_PROGRESS,
+            'escalation_level' => 1,
+            'last_escalated_at' => now()->subDays(2),
+        ]);
+
+        Http::fake(['https://crm.waresponder.com/api/v1/messages/send' => Http::response(['data' => ['id' => 'wa_cap']], 200)]);
+        $this->artisan('correspondence:remind-sla --type=overdue')->assertExitCode(0);
+
+        $this->assertSame(2, $disp->fresh()->escalation_level);
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($req) => ($req->data()['phone'] ?? null) === $progUser->phone);
+        Http::assertNotSent(fn ($req) => ($req->data()['phone'] ?? null) === $pimpinan->phone);
+
+        // Now at max level 2 -> another run must NOT escalate to level 3
+        $disp->update(['last_escalated_at' => now()->subDays(2)]);
+        Http::fake(['https://crm.waresponder.com/api/v1/messages/send' => Http::response(['data' => ['id' => 'wa_none']], 200)]);
+        $this->artisan('correspondence:remind-sla --type=overdue')->assertExitCode(0);
+        $this->assertSame(2, $disp->fresh()->escalation_level);
+        Http::assertNothingSent();
+
+        // Disabling sla_reminders_enabled skips all reminders cleanly
+        SystemSetting::setValue('sla_reminders_enabled', false, 'sla');
+        $disp->update(['escalation_level' => 0, 'last_escalated_at' => null]);
+        $this->artisan('correspondence:remind-sla --type=all')->assertExitCode(0);
+        $this->assertSame(0, $disp->fresh()->escalation_level);
+        Http::assertNothingSent();
+    }
 }
