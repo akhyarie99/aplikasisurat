@@ -132,8 +132,10 @@ class WaResponderService
         string $phoneOrJid,
         string $body,
         array $buttons,
-        string $footer = 'E-Correspondence System'
+        string $footer = ''
     ): array {
+        $resolvedFooter = trim($footer) !== '' ? $footer : NotificationService::brandName();
+
         $safeButtons = array_map(function ($btn) {
             if (isset($btn['text'])) {
                 $btn['text'] = mb_substr((string) $btn['text'], 0, 20);
@@ -147,7 +149,7 @@ class WaResponderService
             'message' => $body,
             'text' => $body,
             'body' => $body,
-            'footer' => $footer,
+            'footer' => $resolvedFooter,
             'buttons' => $safeButtons,
         ]);
     }

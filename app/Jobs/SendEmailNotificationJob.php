@@ -45,7 +45,7 @@ class SendEmailNotificationJob implements ShouldQueue
         }
 
         Mail::to($log->recipient)->send(new CorrespondenceMail(
-            $payload['subject'] ?? 'Notifikasi E-Correspondence',
+            $payload['subject'] ?? ('Notifikasi — ' . \App\Services\NotificationService::brandName()),
             $payload['body'] ?? '',
             $payload['action_url'] ?? null,
             $payload['action_label'] ?? null,

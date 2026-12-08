@@ -43,9 +43,15 @@ class SendLeaderPendingRemindersCommand extends Command
                 $workingHours = WorkingHoursHelper::workingHoursBetween($letter->submitted_at, $now);
                 if ($workingHours >= 4.0) {
                     $magicUrl = $magicLinks->createFor($leader, $letter, MagicLink::PURPOSE_DISPOSITION);
-                    $msg = "⏰ *PENGINGAT PRIORITAS SEGERA (> 4 Jam Kerja)*\n"
-                        . "Surat {$letter->agenda_number} ({$letter->subject}) belum didisposisikan.\n"
-                        . "Disposisi cepat: {$magicUrl}";
+                    $brandFooter = NotificationService::messageFooter();
+                    $leaderGreeting = trim($leader->name . ($leader->position ? " ({$leader->position})" : ''));
+                    $msg = "*PENGINGAT DISPOSISI PRIORITAS SEGERA (> 4 Jam Kerja)*\n\n"
+                        . "Yth. {$leaderGreeting},\n\n"
+                        . "Surat berprioritas *Segera* berikut belum memperoleh disposisi lebih dari 4 jam kerja:\n\n"
+                        . "• *No. Agenda:* {$letter->agenda_number}\n"
+                        . "• *Perihal:* {$letter->subject}\n\n"
+                        . "*Tautan Disposisi Cepat:*\n{$magicUrl}\n\n"
+                        . $brandFooter;
 
                     if ($leader->phone) {
                         $notifications->queueWa($leader->phone, 'reminder.leader_4h', 'text', ['body' => $msg], $letter->id, "wa:lead4h:{$letter->id}:{$leader->id}", null, true, true);
@@ -55,7 +61,10 @@ class SendLeaderPendingRemindersCommand extends Command
                     }
 
                     foreach ($secretaries as $sec) {
-                        $ccMsg = "📋 *TEMBUSAN PENGINGAT PIMPINAN*\nSurat Segera {$letter->agenda_number} ({$letter->subject}) telah > 4 jam kerja menunggu disposisi Pimpinan.";
+                        $ccMsg = "*TEMBUSAN PENGINGAT DISPOSISI PIMPINAN*\n\n"
+                            . "Yth. {$sec->name},\n\n"
+                            . "Sebagai informasi koordinasi, surat berprioritas *Segera* dengan No. Agenda {$letter->agenda_number} ({$letter->subject}) telah lebih dari 4 jam kerja menunggu disposisi Pimpinan.\n\n"
+                            . $brandFooter;
                         if ($sec->phone) {
                             $notifications->queueWa($sec->phone, 'reminder.leader_4h.cc', 'text', ['body' => $ccMsg], $letter->id, "wa:lead4h_cc:{$letter->id}:{$sec->id}", null, true, true);
                         }
@@ -75,9 +84,12 @@ class SendLeaderPendingRemindersCommand extends Command
                 && $letter->submitted_at->lte($now->copy()->subHours(24))
             ) {
                 $magicUrl = $magicLinks->createFor($leader, $letter, MagicLink::PURPOSE_DISPOSITION);
-                $msg = "📥 *REKAP SURAT MENUNGGU DISPOSISI (> 24 Jam)*\n"
-                    . "No. Agenda: {$letter->agenda_number}\nPerihal: {$letter->subject}\n"
-                    . "Buka Magic Link: {$magicUrl}";
+                $brandFooter = NotificationService::messageFooter();
+                $msg = "*PENGINGAT SURAT MENUNGGU DISPOSISI (> 24 Jam)*\n\n"
+                    . "• *No. Agenda:* {$letter->agenda_number}\n"
+                    . "• *Perihal:* {$letter->subject}\n\n"
+                    . "*Tautan Disposisi Cepat:*\n{$magicUrl}\n\n"
+                    . $brandFooter;
 
                 if ($leader->phone) {
                     $notifications->queueWa($leader->phone, 'reminder.leader_24h', 'text', ['body' => $msg], $letter->id, "wa:lead24h:{$letter->id}:{$leader->id}", null, true, false);

@@ -51,11 +51,15 @@ class SendDispositionSlaRemindersCommand extends Command
 
             // Hari-H (Due Today — Interactive Buttons)
             if (in_array($type, ['all', 'due_today'], true) && $dueLocal->toDateString() === $todayStr && $disp->last_reminded_h0_at === null) {
-                $body = "⏳ *JATUH TEMPO HARI INI*\n"
-                    . "No. Agenda: {$letter->agenda_number}\n"
-                    . "Perihal: {$letter->subject}\n"
-                    . "Instruksi: {$disp->instruction_type}\n"
-                    . "Tenggat: {$dueLocal->format('d M Y H:i')} WIB";
+                $brandFooter = NotificationService::messageFooter();
+                $body = "*PENGINGAT TENGGAT DISPOSISI (HARI INI)*\n\n"
+                    . "Yth. {$pic->name},\n\n"
+                    . "Disposisi surat berikut akan jatuh tempo pada hari ini:\n\n"
+                    . "• *No. Agenda:* {$letter->agenda_number}\n"
+                    . "• *Perihal:* {$letter->subject}\n"
+                    . "• *Instruksi:* {$disp->instruction_type}\n"
+                    . "• *Batas Waktu:* {$dueLocal->format('d M Y, H:i')} WIB\n\n"
+                    . "_Silakan balas dengan angka pilihan di bawah untuk konfirmasi status:_";
 
                 if ($pic->phone) {
                     $notifications->queueWa(
@@ -64,10 +68,10 @@ class SendDispositionSlaRemindersCommand extends Command
                         'buttons',
                         [
                             'body' => $body,
-                            'footer' => 'E-Correspondence SLA',
+                            'footer' => $brandFooter,
                             'buttons' => [
-                                ['id' => "disp_ack_{$disp->id}", 'text' => '✅ Sedang Dikerjakan'],
-                                ['id' => "disp_done_{$disp->id}", 'text' => '🏁 Tandai Selesai'],
+                                ['id' => "disp_ack_{$disp->id}", 'text' => 'Sedang Dikerjakan'],
+                                ['id' => "disp_done_{$disp->id}", 'text' => 'Tandai Selesai'],
                             ],
                         ],
                         $letter->id,
@@ -106,12 +110,15 @@ class SendDispositionSlaRemindersCommand extends Command
 
                 if ($hoursOverdue >= 24 && $canEscalate) {
                     $newLevel = $disp->escalation_level + 1;
-                    $alertMsg = "🚨 *ESKALASI OVERDUE (Level {$newLevel})*\n"
-                        . "No. Agenda: {$letter->agenda_number}\n"
-                        . "Perihal: {$letter->subject}\n"
-                        . "PIC: {$pic->name}\n"
-                        . "Tenggat Terlewati: {$dueLocal->format('d M Y H:i')} WIB\n"
-                        . "Mohon segera ditindaklanjuti.";
+                    $brandFooter = NotificationService::messageFooter();
+                    $alertMsg = "*PEMBERITAHUAN ESKALASI KETERLAMBATAN (Level {$newLevel})*\n\n"
+                        . "Disposisi surat berikut telah melewati batas waktu penyelesaian:\n\n"
+                        . "• *No. Agenda:* {$letter->agenda_number}\n"
+                        . "• *Perihal:* {$letter->subject}\n"
+                        . "• *Penanggung Jawab:* {$pic->name}\n"
+                        . "• *Tenggat Terlewati:* {$dueLocal->format('d M Y, H:i')} WIB\n\n"
+                        . "Mohon segera ditindaklanjuti dan diperbarui status penyelesaiannya pada sistem.\n\n"
+                        . $brandFooter;
 
                     if ($pic->phone) {
                         $notifications->queueWa($pic->phone, 'escalation.overdue.pic', 'text', ['body' => $alertMsg], $letter->id, "wa:esc_pic:{$disp->id}:lv{$newLevel}", null, true, true);
@@ -174,7 +181,7 @@ class SendDispositionSlaRemindersCommand extends Command
         }
 
         if ($pic->email) {
-            $body = "Halo {$pic->name},\nDisposisi surat {$letter->agenda_number} ({$letter->subject}) akan jatuh tempo pada {$dueLocal->format('d M Y H:i')} WIB.";
+            $body = "Yth. {$pic->name},\n\nKami mengingatkan bahwa disposisi surat {$letter->agenda_number} perihal \"{$letter->subject}\" akan jatuh tempo pada {$dueLocal->format('d M Y, H:i')} WIB.\n\nMohon untuk segera ditindaklanjuti sebelum batas waktu tersebut.";
             $notifications->queueEmail(
                 $pic->email,
                 "reminder.sla_{$tag}.email",

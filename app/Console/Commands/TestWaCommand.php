@@ -17,11 +17,13 @@ class TestWaCommand extends Command
     public function handle(WaResponderService $wa): int
     {
         $phone = $wa->formatTarget((string) $this->argument('phone'));
+        $brandFooter = NotificationService::messageFooter();
         $message = $this->option('message')
-            ?: "✅ *UJI KONEKSI WHATSAPP E-CORRESPONDENCE*\n"
-                . "Integrasi API crm.waresponder.com berhasil terhubung.\n"
-                . "Waktu: " . now('Asia/Jakarta')->format('d M Y H:i:s') . " WIB\n"
-                . "Demo Magic Link Pimpinan:\nhttp://127.0.0.1:8085/m/disp/demo-magic-disposition-token-2026";
+            ?: "*UJI KONEKSI WHATSAPP*\n"
+                . "Integrasi API crm.waresponder.com pada sistem {$brandFooter} berhasil terhubung.\n"
+                . "Waktu: " . now('Asia/Jakarta')->format('d M Y, H:i:s') . " WIB\n"
+                . "Tautan Uji Disposisi:\n" . rtrim((string) config('app.url'), '/') . "/m/disp/demo-magic-disposition-token-2026\n\n"
+                . $brandFooter;
 
         try {
             $response = $wa->sendText($phone, $message);
@@ -49,8 +51,8 @@ class TestWaCommand extends Command
                     $docRes = $wa->sendDocument(
                         $phone,
                         null,
-                        'Contoh-Surat-E-Correspondence.pdf',
-                        "📄 *Lampiran Contoh Surat*\nPerihal: {$letter->subject}",
+                        'Contoh-Surat-Resmi.pdf',
+                        "Lampiran Contoh Surat\nPerihal: {$letter->subject}",
                         'application/pdf',
                         $b64
                     );
@@ -61,7 +63,7 @@ class TestWaCommand extends Command
                         'recipient' => $phone,
                         'event_type' => 'manual.test_wa_doc',
                         'correspondence_id' => $letter->id,
-                        'payload_json' => ['wa_type' => 'document', 'wa_payload' => ['filename' => 'Contoh-Surat-E-Correspondence.pdf']],
+                        'payload_json' => ['wa_type' => 'document', 'wa_payload' => ['filename' => 'Contoh-Surat-Resmi.pdf']],
                         'provider_message_id' => $docRes['message_id'] ?? $docRes['data']['id'] ?? null,
                         'status' => NotificationLog::STATUS_SENT,
                         'attempts' => 1,

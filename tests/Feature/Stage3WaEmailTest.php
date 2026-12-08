@@ -232,4 +232,65 @@ class Stage3WaEmailTest extends TestCase
         Http::assertSent(fn ($req) => ($req->data()['type'] ?? null) === 'image' && str_starts_with((string) ($req->data()['base64'] ?? ''), 'data:image/'));
         Http::assertSent(fn ($req) => ($req->data()['type'] ?? null) === 'document' && str_starts_with((string) ($req->data()['base64'] ?? ''), 'data:application/pdf;base64,'));
     }
+
+    public function test_wa_and_email_notifications_use_dynamic_org_name_branding(): void
+    {
+        Storage::fake('private');
+        Mail::fake();
+        $this->seed(DatabaseSeeder::class);
+        SystemSetting::setValue('wa_crm_api_key', 'wacrm_test_key', 'wa');
+        SystemSetting::setValue('org_name', 'Yayasan Pendidikan Harapan Bangsa', 'branding');
+
+        Http::fake([
+            'https://crm.waresponder.com/api/v1/messages/send' => Http::response(['data' => ['id' => 'msg_brand']], 200),
+        ]);
+
+        $tu = User::where('email', 'tu@surat.local')->first();
+        $pimpinan = User::where('email', 'pimpinan@surat.local')->first();
+        $progUser = User::where('email', 'program@surat.local')->first();
+        $pdf = UploadedFile::fake()->create('surat.pdf', 100, 'application/pdf');
+
+        // 1. WaResponderService default footer respects org_name
+        app(WaResponderService::class)->sendButtons('08123456789', 'Pesan uji', [['id' => 'x', 'text' => 'Pilih']]);
+        Http::assertSent(fn ($req) => ($req->data()['type'] ?? null) === 'buttons'
+            && ($req->data()['footer'] ?? null) === 'Yayasan Pendidikan Harapan Bangsa');
+
+        // 2. Incoming letter notification uses formal greeting + dynamic branding footer
+        $res = $this->actingAs($tu)->post('/api/incoming', [
+            'subject' => 'Undangan Rapat Tahunan',
+            'priority' => 'penting',
+            'target_leader_id' => $pimpinan->id,
+            'file' => $pdf,
+        ]);
+        $letterId = $res->json('data.id');
+        $this->actingAs($tu)->postJson("/api/incoming/{$letterId}/submit")->assertOk();
+
+        Http::assertSent(function ($req) {
+            $data = $req->data();
+            if (($data['type'] ?? null) !== 'buttons' || ! str_contains((string) ($data['body'] ?? ''), 'Undangan Rapat Tahunan')) {
+                return false;
+            }
+            $allButtonsShort = collect($data['buttons'] ?? [])->every(fn ($b) => mb_strlen((string) ($b['text'] ?? '')) <= 20);
+
+            return ($data['footer'] ?? null) === 'Yayasan Pendidikan Harapan Bangsa'
+                && str_contains((string) $data['body'], 'Yth.')
+                && ! str_contains((string) $data['body'], 'E-Correspondence System')
+                && $allButtonsShort;
+        });
+
+        // 3. Disposition notification also uses dynamic branding footer
+        $this->actingAs($pimpinan)->postJson("/api/incoming/{$letterId}/dispositions", [
+            'targets' => [['to_user_id' => $progUser->id]],
+            'instruction_type' => 'Tindak Lanjuti',
+        ])->assertCreated();
+
+        Http::assertSent(fn ($req) => ($req->data()['type'] ?? null) === 'buttons'
+            && str_contains((string) ($req->data()['body'] ?? ''), 'DISPOSISI SURAT MASUK')
+            && ($req->data()['footer'] ?? null) === 'Yayasan Pendidikan Harapan Bangsa');
+
+        // 4. Email HTML view renders dynamic org_name footer
+        $html = (new CorrespondenceMail('Judul Uji', 'Isi pesan uji'))->render();
+        $this->assertStringContainsString('Yayasan Pendidikan Harapan Bangsa', $html);
+        $this->assertStringNotContainsString('E-Correspondence System', $html);
+    }
 }

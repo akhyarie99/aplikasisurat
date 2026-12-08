@@ -62,7 +62,7 @@ class ProcessWaWebhookJob implements ShouldQueue
                         }
                         $letter->update($updates);
                         AuditService::log('correspondence.read_by_leader', $letter, null, ['via' => 'wa_webhook'], $actor->id);
-                        $confirmationText = "✅ Surat {$letter->agenda_number} ditandai sudah dibaca.";
+                        $confirmationText = "Konfirmasi: Surat {$letter->agenda_number} telah ditandai *Sudah Dibaca*.";
                         $handled = true;
                     } elseif ($m[1] === 'lead_fwd') {
                         $targets = $letter->watcherUnits->map(fn ($u) => [
@@ -86,7 +86,7 @@ class ProcessWaWebhookJob implements ShouldQueue
                                 'Diteruskan cepat melalui WhatsApp Pimpinan'
                             );
                         }
-                        $confirmationText = "✅ Surat {$letter->agenda_number} berhasil didisposisikan ke unit terkait.";
+                        $confirmationText = "Konfirmasi: Surat {$letter->agenda_number} berhasil didisposisikan ke unit terkait.";
                         $handled = true;
                     } elseif ($m[1] === 'lead_arch') {
                         $letter->update([
@@ -94,7 +94,7 @@ class ProcessWaWebhookJob implements ShouldQueue
                             'archived_at' => now(),
                         ]);
                         AuditService::log('correspondence.archived', $letter, null, ['via' => 'wa_webhook'], $actor->id);
-                        $confirmationText = "🗄️ Surat {$letter->agenda_number} telah diarsipkan.";
+                        $confirmationText = "Konfirmasi: Surat {$letter->agenda_number} telah diarsipkan.";
                         $handled = true;
                     }
                 }
@@ -108,7 +108,7 @@ class ProcessWaWebhookJob implements ShouldQueue
                 if ($disposition && $actor) {
                     if ($m[1] === 'disp_ack') {
                         $dispositionService->acknowledge($disposition, $actor);
-                        $confirmationText = "✅ Disposisi #{$disposition->id} diterima.";
+                        $confirmationText = "Konfirmasi: Disposisi #{$disposition->id} telah diterima.";
                         $handled = true;
                     } elseif ($m[1] === 'disp_done') {
                         $dispositionService->recordFollowUp(
@@ -120,7 +120,7 @@ class ProcessWaWebhookJob implements ShouldQueue
                             null,
                             FollowUp::SOURCE_WA_WEBHOOK
                         );
-                        $confirmationText = "🏁 Disposisi #{$disposition->id} ditandai SELESAI.";
+                        $confirmationText = "Konfirmasi: Disposisi #{$disposition->id} telah ditandai *Selesai*.";
                         $handled = true;
                     } elseif ($m[1] === 'disp_pdf') {
                         $letter = $disposition->correspondence;
@@ -134,12 +134,12 @@ class ProcessWaWebhookJob implements ShouldQueue
                                     'url' => $url,
                                     'filename' => str_replace('/', '-', (string) $letter->agenda_number) . '.pdf',
                                     'mimetype' => 'application/pdf',
-                                    'caption' => "📄 PDF Surat {$letter->agenda_number}",
+                                    'caption' => "Berkas Surat {$letter->agenda_number}",
                                 ],
                                 $letter->id
                             );
                         } elseif ($letter && $letter->isConfidential() && $phone) {
-                            $confirmationText = '🔒 Dokumen Rahasia tidak dapat dikirim melalui WhatsApp. Silakan akses melalui aplikasi web.';
+                            $confirmationText = 'Dokumen bersifat Rahasia tidak dapat dikirim melalui WhatsApp. Silakan akses secara aman melalui aplikasi web.';
                         }
                         $handled = true;
                     }
@@ -177,7 +177,7 @@ class ProcessWaWebhookJob implements ShouldQueue
                     }
 
                     if ($dispositions->isNotEmpty()) {
-                        $confirmationText = "✅ Terima kasih! Progres {$agenda} dicatat selesai.";
+                        $confirmationText = "Terima kasih. Progres tindak lanjut untuk surat {$agenda} telah dicatat selesai.";
                         $handled = true;
                     }
                 }
@@ -209,7 +209,7 @@ class ProcessWaWebhookJob implements ShouldQueue
                                 'webhook.external_reply',
                                 'text',
                                 [
-                                    'body' => "💬 *BALASAN EKSTERNAL*\nDari: {$contact->name}\nSurat: {$latestLetter->agenda_number} ({$latestLetter->subject})\nPesan: {$content}",
+                                    'body' => "*BALASAN DARI KONTAK EKSTERNAL*\n\n• *Pengirim:* {$contact->name}\n• *Terkait Surat:* {$latestLetter->agenda_number} — {$latestLetter->subject}\n• *Isi Pesan:* {$content}\n\n" . NotificationService::messageFooter(),
                                 ],
                                 $latestLetter->id
                             );

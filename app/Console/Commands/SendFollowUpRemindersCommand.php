@@ -32,10 +32,15 @@ class SendFollowUpRemindersCommand extends Command
                 continue;
             }
 
-            $msg = "🔔 *PENGINGAT FOLLOW-UP TERJADWAL*\n"
-                . "No. Agenda: {$letter->agenda_number}\n"
-                . "Perihal: {$letter->subject}\n"
-                . "Catatan sebelumnya: {$item->action_note}";
+            $brandFooter = NotificationService::messageFooter();
+            $msg = "*PENGINGAT TINDAK LANJUT TERJADWAL*\n\n"
+                . "Yth. {$user->name},\n\n"
+                . "Berikut pengingat jadwal tindak lanjut untuk surat terkait:\n\n"
+                . "• *No. Agenda:* {$letter->agenda_number}\n"
+                . "• *Perihal:* {$letter->subject}\n"
+                . "• *Catatan Sebelumnya:* {$item->action_note}\n\n"
+                . "Mohon melakukan pembaruan progres pada sistem apabila telah dilaksanakan.\n\n"
+                . $brandFooter;
 
             if ($user->phone) {
                 $notifications->queueWa($user->phone, 'reminder.followup', 'text', ['body' => $msg], $letter->id, "wa:fu_rem:{$item->id}", null, true, false);

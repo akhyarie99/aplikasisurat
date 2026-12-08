@@ -36,14 +36,33 @@ class DispatchDispositionNotification implements ShouldQueue
             ? $disposition->due_at->timezone('Asia/Jakarta')->format('d M Y (H:i') . ' WIB)'
             : 'Sesuai SLA';
         $fromName = $disposition->fromUser?->name ?? 'Pimpinan';
+        $recipientGreeting = trim($pic->name . ($pic->position ? " ({$pic->position})" : ''));
+        $brandFooter = NotificationService::messageFooter();
+        $agendaNo = $letter->agenda_number ?: '-';
 
-        $body = "📌 *DISPOSISI BARU*\n"
-            . "No. Agenda: {$letter->agenda_number}\n"
-            . "Perihal: {$letter->subject}\n"
-            . "Dari: {$fromName}\n"
-            . "Instruksi: {$disposition->instruction_type}\n"
-            . ($disposition->notes ? "Catatan: {$disposition->notes}\n" : '')
-            . "Tenggat: {$dueLabel}";
+        $notesLineWa = $disposition->notes ? "• *Catatan:* {$disposition->notes}\n" : '';
+        $notesLineEmail = $disposition->notes ? "Catatan      : {$disposition->notes}\n" : '';
+
+        $body = "*DISPOSISI SURAT MASUK*\n\n"
+            . "Yth. {$recipientGreeting},\n\n"
+            . "Anda menerima tugas disposisi surat dengan rincian sebagai berikut:\n\n"
+            . "• *No. Agenda:* {$agendaNo}\n"
+            . "• *Perihal:* {$letter->subject}\n"
+            . "• *Dari:* {$fromName}\n"
+            . "• *Instruksi:* {$disposition->instruction_type}\n"
+            . $notesLineWa
+            . "• *Tenggat:* {$dueLabel}\n\n"
+            . "_Silakan balas dengan angka pilihan di bawah ini untuk memperbarui status:_";
+
+        $emailBody = "Yth. {$recipientGreeting},\n\n"
+            . "Anda menerima tugas disposisi surat dengan rincian sebagai berikut:\n\n"
+            . "No. Agenda   : {$agendaNo}\n"
+            . "Perihal      : {$letter->subject}\n"
+            . "Dari         : {$fromName}\n"
+            . "Instruksi    : {$disposition->instruction_type}\n"
+            . $notesLineEmail
+            . "Tenggat      : {$dueLabel}\n\n"
+            . "Silakan membuka tautan di bawah ini untuk meninjau dan menindaklanjuti disposisi.";
 
         $appUrl = rtrim((string) config('app.url'), '/') . '/dispositions';
 
@@ -57,9 +76,9 @@ class DispatchDispositionNotification implements ShouldQueue
                     'document',
                     [
                         'url' => $signedUrl,
-                        'filename' => str_replace('/', '-', (string) $letter->agenda_number) . '.pdf',
+                        'filename' => str_replace('/', '-', (string) $agendaNo) . '.pdf',
                         'mimetype' => 'application/pdf',
-                        'caption' => "📄 Lampiran Disposisi: {$letter->subject}",
+                        'caption' => "Lampiran Disposisi ({$agendaNo})\nPerihal: {$letter->subject}",
                     ],
                     $letter->id,
                     "wa:disp_doc:{$disposition->id}:{$pic->id}"
@@ -72,19 +91,19 @@ class DispatchDispositionNotification implements ShouldQueue
                 'buttons',
                 [
                     'body' => $body,
-                    'footer' => 'E-Correspondence System',
+                    'footer' => $brandFooter,
                     'buttons' => [
-                        ['id' => "disp_ack_{$disposition->id}", 'text' => '✅ Terima Disposisi'],
-                        ['id' => "disp_done_{$disposition->id}", 'text' => '🏁 Tandai Selesai'],
-                        ['id' => "disp_pdf_{$disposition->id}", 'text' => '📄 Minta File PDF'],
+                        ['id' => "disp_ack_{$disposition->id}", 'text' => 'Terima Disposisi'],
+                        ['id' => "disp_done_{$disposition->id}", 'text' => 'Tandai Selesai'],
+                        ['id' => "disp_pdf_{$disposition->id}", 'text' => 'Unduh Berkas PDF'],
                     ],
                 ],
                 $letter->id,
                 "wa:disp_btn:{$disposition->id}:{$pic->id}",
                 $pic->email ? [
                     'to' => $pic->email,
-                    'subject' => "Disposisi Baru: {$letter->agenda_number} — {$letter->subject}",
-                    'body' => $body,
+                    'subject' => "Disposisi Surat ({$agendaNo}) — {$letter->subject}",
+                    'body' => $emailBody,
                     'action_url' => $appUrl,
                     'action_label' => 'Buka Daftar Disposisi',
                 ] : null,
@@ -98,8 +117,8 @@ class DispatchDispositionNotification implements ShouldQueue
             $notifications->queueEmail(
                 $pic->email,
                 'disposition.assigned.email',
-                "Disposisi Baru: {$letter->agenda_number} — {$letter->subject}",
-                $body,
+                "Disposisi Surat ({$agendaNo}) — {$letter->subject}",
+                $emailBody,
                 $letter->id,
                 "email:disp:{$disposition->id}:{$pic->id}",
                 $appUrl,

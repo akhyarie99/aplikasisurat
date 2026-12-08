@@ -528,6 +528,9 @@ class OutgoingLetterController extends Controller
         $signedUrl = $this->signedUrls->forCorrespondence($correspondence, 15);
         $filename = str_replace('/', '-', (string) $correspondence->letter_number) . '.pdf';
 
+        $brandName = \App\Services\NotificationService::brandName();
+        $contactGreeting = trim($contact->name . ($contact->organization ? " ({$contact->organization})" : ''));
+
         if ($contact->phone && ! $correspondence->isConfidential()) {
             $this->notifications->queueWa(
                 $contact->phone,
@@ -537,7 +540,7 @@ class OutgoingLetterController extends Controller
                     'url' => $signedUrl,
                     'filename' => $filename,
                     'mimetype' => 'application/pdf',
-                    'caption' => "📨 Surat Resmi No. {$correspondence->letter_number} — {$correspondence->subject}",
+                    'caption' => "Yth. {$contactGreeting},\n\nTerlampir kami sampaikan Surat Resmi No. {$correspondence->letter_number} perihal \"{$correspondence->subject}\".\n\nHormat kami,\n{$brandName}",
                 ],
                 $correspondence->id,
                 "wa:ext_dist:{$correspondence->id}:{$contact->id}"
@@ -549,7 +552,7 @@ class OutgoingLetterController extends Controller
                 $contact->email,
                 'outgoing.external_distribution.email',
                 "Surat Resmi {$correspondence->letter_number} — {$correspondence->subject}",
-                "Yth. {$contact->name},\n\nTerlampir kami sampaikan surat resmi nomor {$correspondence->letter_number} perihal \"{$correspondence->subject}\".\n\nTerima kasih.",
+                "Yth. {$contactGreeting},\n\nTerlampir kami sampaikan surat resmi nomor {$correspondence->letter_number} perihal \"{$correspondence->subject}\" dari {$brandName}.\n\nTerima kasih atas perhatian dan kerja samanya.",
                 $correspondence->id,
                 "email:ext_dist:{$correspondence->id}:{$contact->id}",
                 rtrim((string) config('app.url'), '/') . '/verify/' . $correspondence->verification_token,
@@ -662,10 +665,14 @@ class OutgoingLetterController extends Controller
         }
 
         $magicUrl = $this->magicLinks->createFor($approver, $letter, MagicLink::PURPOSE_APPROVAL);
-        $body = "📝 *PERMINTAAN APPROVAL SURAT KELUAR*\n"
-            . "Tahap: {$step->step_name}\n"
-            . "Perihal: {$letter->subject}\n"
-            . "Buka & Setujui via Magic Link:\n{$magicUrl}";
+        $approverGreeting = trim($approver->name . ($approver->position ? " ({$approver->position})" : ''));
+        $brandFooter = \App\Services\NotificationService::messageFooter();
+        $body = "*PERMINTAAN PERSETUJUAN SURAT KELUAR*\n\n"
+            . "Yth. {$approverGreeting},\n\n"
+            . "Terdapat draf surat keluar yang memerlukan peninjauan dan persetujuan Bapak/Ibu:\n\n"
+            . "• *Tahap Approval:* {$step->step_name}\n"
+            . "• *Perihal:* {$letter->subject}\n\n"
+            . "*Tautan Peninjauan & Persetujuan:*\n{$magicUrl}";
 
         if ($approver->phone) {
             if (! $letter->isConfidential() && $letter->file_path) {
@@ -677,7 +684,7 @@ class OutgoingLetterController extends Controller
                         'url' => $this->signedUrls->forCorrespondence($letter, 15),
                         'filename' => "draft-surat-{$letter->id}.pdf",
                         'mimetype' => 'application/pdf',
-                        'caption' => "📄 Draf Surat Keluar: {$letter->subject}",
+                        'caption' => "Draf Surat Keluar — {$letter->subject}",
                     ],
                     $letter->id
                 );
@@ -689,9 +696,9 @@ class OutgoingLetterController extends Controller
                 'buttons',
                 [
                     'body' => $body,
-                    'footer' => 'E-Correspondence Approval',
+                    'footer' => $brandFooter,
                     'buttons' => [
-                        ['id' => "appr_open_{$letter->id}", 'text' => '✅ Buka & Setujui'],
+                        ['id' => "appr_open_{$letter->id}", 'text' => 'Buka & Setujui'],
                     ],
                 ],
                 $letter->id
@@ -702,7 +709,7 @@ class OutgoingLetterController extends Controller
             $this->notifications->queueEmail(
                 $approver->email,
                 'outgoing.approval_email',
-                "Permintaan {$step->step_name}: {$letter->subject}",
+                "Permintaan Persetujuan ({$step->step_name}) — {$letter->subject}",
                 $body,
                 $letter->id,
                 null,

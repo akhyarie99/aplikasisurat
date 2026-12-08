@@ -87,7 +87,7 @@ class SendWaMessageJob implements ShouldQueue
                 $log->recipient,
                 $data['body'] ?? $data['text'] ?? '',
                 $data['buttons'] ?? [],
-                $data['footer'] ?? 'E-Correspondence System'
+                $data['footer'] ?? NotificationService::brandName()
             ),
             'template' => $wa->sendTemplate(
                 $log->recipient,
@@ -128,7 +128,7 @@ class SendWaMessageJob implements ShouldQueue
             app(NotificationService::class)->queueEmail(
                 $fallback['to'],
                 $log->event_type . '.email_fallback',
-                $fallback['subject'] ?? 'Notifikasi Sistem Surat (Fallback Email)',
+                $fallback['subject'] ?? ('Notifikasi Sistem Surat — ' . NotificationService::brandName()),
                 $fallback['body'] ?? 'Pengiriman notifikasi WhatsApp gagal, berikut salinan informasi surat.',
                 $log->correspondence_id,
                 'fallback:' . $log->idempotency_key,

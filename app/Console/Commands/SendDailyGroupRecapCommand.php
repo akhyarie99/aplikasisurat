@@ -45,11 +45,14 @@ class SendDailyGroupRecapCommand extends Command
             ->where('due_at', '<', now())
             ->count();
 
-        $body = "☀️ *REKAP HARIAN E-CORRESPONDENCE ({$today->format('d M Y')})*\n"
+        $brandFooter = NotificationService::messageFooter();
+        $body = "*REKAP HARIAN PERSURATAN*\n"
+            . "Tanggal: {$today->format('d M Y')}\n\n"
             . "• Surat Masuk Kemarin: {$incomingYesterday}\n"
             . "• Menunggu Disposisi Pimpinan: {$waitingLeader}\n"
             . "• Disposisi Jatuh Tempo Hari Ini: {$dueToday}\n"
-            . "• Total Disposisi Overdue: {$totalOverdue}";
+            . "• Total Disposisi Melewati Tenggat: {$totalOverdue}\n\n"
+            . $brandFooter;
 
         $notifications->queueWa(
             $groupJid,

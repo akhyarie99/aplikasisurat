@@ -5,11 +5,26 @@ namespace App\Services;
 use App\Jobs\SendEmailNotificationJob;
 use App\Jobs\SendWaMessageJob;
 use App\Models\NotificationLog;
+use App\Models\SystemSetting;
 use Carbon\Carbon;
 use Illuminate\Support\Str;
 
 class NotificationService
 {
+    public static function brandName(): string
+    {
+        $name = trim((string) SystemSetting::getValue('org_name', 'E-Correspondence'));
+
+        return $name !== '' ? $name : 'E-Correspondence';
+    }
+
+    public static function messageFooter(?string $context = null): string
+    {
+        $brand = self::brandName();
+
+        return $context ? "{$brand} — {$context}" : $brand;
+    }
+
     public function nextSendTime(bool $isScheduledReminder = false, bool $isEmergency = false): ?Carbon
     {
         if (! $isScheduledReminder || $isEmergency) {

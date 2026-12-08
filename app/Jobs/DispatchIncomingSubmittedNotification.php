@@ -40,31 +40,54 @@ class DispatchIncomingSubmittedNotification implements ShouldQueue
         $magicUrl = $magicLinks->createFor($leader, $letter, MagicLink::PURPOSE_DISPOSITION);
         $senderName = $letter->contact?->organization ?: $letter->contact?->name ?: 'Eksternal';
         $unitNames = $letter->watcherUnits->pluck('name')->implode(', ') ?: '-';
+        $agendaNo = $letter->agenda_number ?: '-';
+        $priorityLabel = match ($letter->priority) {
+            'segera' => 'Segera',
+            'penting' => 'Penting',
+            'rahasia' => 'Rahasia',
+            default => 'Biasa',
+        };
+        $leaderGreeting = trim($leader->name . ($leader->position ? " ({$leader->position})" : ''));
+        $brandFooter = NotificationService::messageFooter();
 
-        $emailBody = "Surat masuk baru menunggu disposisi Anda.\n"
-            . "No. Agenda: {$letter->agenda_number}\n"
-            . "Pengirim: {$senderName}\n"
-            . "Perihal: {$letter->subject}\n"
-            . "Sifat: " . strtoupper($letter->priority) . "\n"
-            . "Unit Terkait: {$unitNames}";
+        $emailBody = "Yth. {$leaderGreeting},\n\n"
+            . "Terdapat surat masuk baru yang memerlukan arahan dan disposisi Bapak/Ibu:\n\n"
+            . "No. Agenda   : {$agendaNo}\n"
+            . "Pengirim     : {$senderName}\n"
+            . "Perihal      : {$letter->subject}\n"
+            . "Sifat        : {$priorityLabel}\n"
+            . "Unit Terkait : {$unitNames}\n\n"
+            . "Silakan membuka tautan di bawah ini untuk meninjau dan memberikan disposisi.";
 
         // Security rule: NEVER send document attachment via WA/Email if priority is rahasia
         $isConfidential = $letter->isConfidential();
 
         if ($leader->phone) {
             if ($isConfidential) {
+                $confidentialBody = "*PEMBERITAHUAN SURAT RAHASIA*\n"
+                    . "_Menunggu Disposisi Pimpinan_\n\n"
+                    . "Yth. {$leaderGreeting},\n\n"
+                    . "Terdapat surat masuk bersifat *RAHASIA* yang memerlukan disposisi Bapak/Ibu:\n\n"
+                    . "• *No. Agenda:* {$agendaNo}\n"
+                    . "• *Pengirim:* {$senderName}\n"
+                    . "• *Perihal:* {$letter->subject}\n"
+                    . "• *Unit Terkait:* {$unitNames}\n\n"
+                    . "_Demi menjaga kerahasiaan dokumen, berkas lampiran tidak dikirimkan melalui WhatsApp._\n"
+                    . "*Tautan Akses Aman:*\n{$magicUrl}\n\n"
+                    . $brandFooter;
+
                 $notifications->queueWa(
                     $leader->phone,
                     'incoming.submitted.confidential',
                     'text',
                     [
-                        'body' => "🔒 *SURAT RAHASIA MENUNGGU DISPOSISI*\nNo. Agenda: {$letter->agenda_number}\nPerihal: {$letter->subject}\n\nDemi keamanan, lampiran tidak dikirim via WhatsApp. Silakan login atau buka Magic Link:\n{$magicUrl}",
+                        'body' => $confidentialBody,
                     ],
                     $letter->id,
                     "wa:submitted:{$letter->id}:{$leader->id}:confidential",
                     $leader->email ? [
                         'to' => $leader->email,
-                        'subject' => "[RAHASIA] Surat Masuk {$letter->agenda_number}",
+                        'subject' => "[RAHASIA] Permintaan Disposisi Surat Masuk ({$agendaNo})",
                         'body' => $emailBody,
                         'action_url' => $magicUrl,
                         'action_label' => 'Buka & Disposisi Surat',
@@ -73,7 +96,7 @@ class DispatchIncomingSubmittedNotification implements ShouldQueue
             } else {
                 if ($letter->file_path) {
                     $signedPdfUrl = $signedUrls->forCorrespondence($letter, 15);
-                    $filename = str_replace('/', '-', (string) $letter->agenda_number) . '.pdf';
+                    $filename = str_replace('/', '-', (string) $agendaNo) . '.pdf';
                     $notifications->queueWa(
                         $leader->phone,
                         'incoming.submitted.document',
@@ -82,19 +105,24 @@ class DispatchIncomingSubmittedNotification implements ShouldQueue
                             'url' => $signedPdfUrl,
                             'filename' => $filename,
                             'mimetype' => 'application/pdf',
-                            'caption' => "📄 Lampiran Surat Masuk: {$letter->subject} (Sifat: " . ucfirst($letter->priority) . ")",
+                            'caption' => "Lampiran Surat Masuk ({$agendaNo})\nPerihal: {$letter->subject}\nSifat: {$priorityLabel}",
                         ],
                         $letter->id,
                         "wa:submitted_doc:{$letter->id}:{$leader->id}"
                     );
                 }
 
-                $body = "📥 *SURAT MASUK MENUNGGU DISPOSISI*\n"
-                    . "No. Agenda: {$letter->agenda_number}\n"
-                    . "Pengirim: {$senderName}\n"
-                    . "Perihal: {$letter->subject}\n"
-                    . "Unit Terkait: {$unitNames}\n\n"
-                    . "👉 Buka & Disposisi Cepat (Magic Link):\n{$magicUrl}";
+                $body = "*PEMBERITAHUAN SURAT MASUK*\n"
+                    . "_Menunggu Disposisi Pimpinan_\n\n"
+                    . "Yth. {$leaderGreeting},\n\n"
+                    . "Terdapat surat masuk baru yang memerlukan arahan dan disposisi Bapak/Ibu:\n\n"
+                    . "• *No. Agenda:* {$agendaNo}\n"
+                    . "• *Pengirim:* {$senderName}\n"
+                    . "• *Perihal:* {$letter->subject}\n"
+                    . "• *Sifat:* {$priorityLabel}\n"
+                    . "• *Unit Terkait:* {$unitNames}\n\n"
+                    . "*Tautan Disposisi Cepat:*\n{$magicUrl}\n\n"
+                    . "_Atau balas pesan ini dengan angka pilihan berikut:_";
 
                 $notifications->queueWa(
                     $leader->phone,
@@ -102,18 +130,18 @@ class DispatchIncomingSubmittedNotification implements ShouldQueue
                     'buttons',
                     [
                         'body' => $body,
-                        'footer' => 'E-Correspondence System',
+                        'footer' => $brandFooter,
                         'buttons' => [
-                            ['id' => "lead_ack_{$letter->id}", 'text' => '👀 Sudah Dibaca'],
-                            ['id' => "lead_fwd_{$letter->id}", 'text' => '➡️ Teruskan ke Unit'],
-                            ['id' => "lead_arch_{$letter->id}", 'text' => '🗄️ Cukup Arsipkan'],
+                            ['id' => "lead_ack_{$letter->id}", 'text' => 'Sudah Dibaca'],
+                            ['id' => "lead_fwd_{$letter->id}", 'text' => 'Teruskan ke Unit'],
+                            ['id' => "lead_arch_{$letter->id}", 'text' => 'Arsipkan Surat'],
                         ],
                     ],
                     $letter->id,
                     "wa:submitted_btn:{$letter->id}:{$leader->id}",
                     $leader->email ? [
                         'to' => $leader->email,
-                        'subject' => "Surat Masuk Menunggu Disposisi: {$letter->agenda_number}",
+                        'subject' => "Permintaan Disposisi Surat Masuk: {$agendaNo}",
                         'body' => $emailBody,
                         'action_url' => $magicUrl,
                         'action_label' => 'Buka & Disposisi Cepat',

@@ -19,7 +19,7 @@
             </p>
         @endif
         <div class="footer">
-            E-Correspondence System — Notifikasi Otomatis Tata Naskah Dinas
+            {{ \App\Services\NotificationService::brandName() }} — Notifikasi Otomatis Tata Naskah Dinas
         </div>
     </div>
 </body>
