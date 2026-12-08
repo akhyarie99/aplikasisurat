@@ -1,7 +1,7 @@
 <template>
     <div class="space-y-6">
         <!-- 1. Desain Kop Surat & Footer Global + Live Preview -->
-        <div class="bg-white rounded-2xl border border-sky-100 p-5 shadow-sm space-y-5">
+        <div class="bg-white rounded-2xl border border-sky-100 p-4 sm:p-5 shadow-sm space-y-5 min-w-0">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h3 class="font-semibold text-slate-900">Desain Kop Surat &amp; Footer Dokumen</h3>
@@ -24,7 +24,7 @@
 
             <div class="grid xl:grid-cols-2 gap-6 items-start">
                 <!-- Left: Visual Form Controls -->
-                <div class="space-y-4">
+                <div class="space-y-4 min-w-0">
                     <!-- Kop Surat Box -->
                     <div class="p-4 rounded-2xl bg-sky-50/60 border border-sky-100 space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -176,13 +176,13 @@
                 </div>
 
                 <!-- Right: Live Paper Preview (XSS-safe reactive markup) -->
-                <div class="bg-slate-100 rounded-2xl p-4 border border-slate-200">
-                    <div class="flex items-center justify-between text-[11px] text-slate-500 mb-2.5 px-1">
+                <div class="bg-slate-100 rounded-2xl p-3 sm:p-4 border border-slate-200 min-w-0">
+                    <div class="flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-500 mb-2.5 px-1">
                         <span class="font-semibold uppercase tracking-wide">Live Preview Kertas A4</span>
                         <span>Otomatis sinkron ke PDF Surat Keluar</span>
                     </div>
 
-                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 sm:p-8 text-slate-900 text-[11px] leading-relaxed min-h-[430px] flex flex-col justify-between">
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-8 text-slate-900 text-[11px] leading-relaxed min-h-[380px] sm:min-h-[430px] flex flex-col justify-between overflow-x-auto">
                         <div>
                             <!-- Preview Header -->
                             <div
@@ -279,7 +279,7 @@
         </div>
 
         <!-- 2. Manajemen Template Desain Surat -->
-        <div class="bg-white rounded-2xl border border-sky-100 p-5 shadow-sm space-y-4">
+        <div class="bg-white rounded-2xl border border-sky-100 p-4 sm:p-5 shadow-sm space-y-4 min-w-0">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <h3 class="font-semibold text-slate-900">Template Desain Surat (Surat Resmi, Balasan, Undangan, SK)</h3>
@@ -337,7 +337,7 @@
 
         <!-- Template Editor Modal -->
         <div v-if="showTplModal" class="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
-            <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[92vh] overflow-y-auto p-6 space-y-4 shadow-xl">
+            <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[92vh] overflow-y-auto p-4 sm:p-6 space-y-4 shadow-xl">
                 <div class="flex items-center justify-between">
                     <h4 class="font-semibold text-slate-900">{{ tplForm.id ? 'Edit Template Surat' : 'Tambah Template Surat Baru' }}</h4>
                     <button @click="showTplModal = false" class="text-xs text-slate-500">Tutup</button>

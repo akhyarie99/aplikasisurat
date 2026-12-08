@@ -7,3 +7,33 @@
         @apply bg-slate-50 text-slate-800 antialiased;
     }
 }
+
+/* Keep responsive grids single-column inside the 430px desktop Mobile Preview shell */
+.mobile-preview-shell .sm\:grid-cols-2,
+.mobile-preview-shell .sm\:grid-cols-3,
+.mobile-preview-shell .md\:grid-cols-2,
+.mobile-preview-shell .lg\:grid-cols-2,
+.mobile-preview-shell .xl\:grid-cols-2 {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+}
+
+.mobile-preview-shell .sm\:col-span-2,
+.mobile-preview-shell .md\:col-span-2 {
+    grid-column: span 1 / span 1;
+}
+
+.mobile-preview-shell .sm\:flex-row {
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.mobile-preview-shell .sm\:w-auto,
+.mobile-preview-shell .sm\:w-28,
+.mobile-preview-shell .sm\:w-24 {
+    width: 100%;
+}
+
+.mobile-preview-shell .sm\:flex-1 {
+    flex: 0 0 auto;
+    width: 100%;
+}

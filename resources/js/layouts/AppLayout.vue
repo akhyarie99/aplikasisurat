@@ -66,8 +66,8 @@
         <!-- Main Column (Constrained to Phone Shell in Mobile Preview mode, full width on desktop) -->
         <div
             :class="[
-                'flex-1 flex flex-col min-w-0 bg-[#F4F8FC]',
-                isMobilePreview ? 'max-w-[430px] w-full min-h-screen shadow-2xl relative pb-20 border-x border-sky-100' : 'pb-20 lg:pb-0',
+                'flex-1 flex flex-col min-w-0 overflow-x-hidden bg-[#F4F8FC]',
+                isMobilePreview ? 'mobile-preview-shell max-w-[430px] w-full min-h-screen shadow-2xl relative pb-24 border-x border-sky-100' : 'pb-24 lg:pb-0',
             ]"
         >
             <!-- Desktop Topbar -->

@@ -1,12 +1,12 @@
 <template>
-    <div class="space-y-6">
-        <div class="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+    <div class="space-y-4 sm:space-y-6">
+        <div class="flex flex-wrap gap-1.5 sm:gap-2 border-b border-slate-200 pb-3">
             <button
                 v-for="tab in tabs"
                 :key="tab.id"
                 @click="activeTab = tab.id"
                 :class="[
-                    'px-3.5 py-2 rounded-lg text-xs font-semibold transition',
+                    'px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-lg text-[11px] sm:text-xs font-semibold transition',
                     activeTab === tab.id ? 'bg-sky-500 text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-700 hover:bg-sky-50',
                 ]"
             >
@@ -15,18 +15,18 @@
         </div>
 
         <!-- Branding & Logo Settings (Super Admin) -->
-        <div v-if="activeTab === 'branding' && auth.isSuperAdmin" class="bg-white rounded-2xl border border-sky-100 p-5 shadow-sm space-y-5">
+        <div v-if="activeTab === 'branding' && auth.isSuperAdmin" class="bg-white rounded-2xl border border-sky-100 p-4 sm:p-5 shadow-sm space-y-5 min-w-0">
             <div>
                 <h3 class="font-semibold text-slate-900">Pengaturan Logo & Identitas Instansi</h3>
                 <p class="text-xs text-slate-500">Logo, nama instansi, dan tagline akan tampil otomatis di header mobile, sidebar desktop, dan halaman login.</p>
             </div>
 
-            <div class="flex flex-wrap items-center gap-4 p-4 rounded-2xl bg-sky-50/70 border border-sky-100">
-                <div class="w-16 h-16 rounded-2xl bg-white border border-sky-200 flex items-center justify-center overflow-hidden shadow-sm">
-                    <img v-if="logoPreview || branding.logoUrl" :src="logoPreview || branding.logoUrl" alt="Logo Preview" class="w-full h-full object-contain p-1.5" />
+            <div class="flex flex-wrap items-center gap-4 p-3.5 sm:p-4 rounded-2xl bg-sky-50/70 border border-sky-100">
+                <div class="w-16 h-16 rounded-2xl bg-white border border-sky-200 flex items-center justify-center overflow-hidden shadow-sm shrink-0">
+                    <img v-if="logoPreview || branding.logoUrl" :src="logoPreview || branding.logoUrl" alt="Logo Preview" class="w-full h-full object-contain p-1" />
                     <span v-else class="font-bold text-sky-600 text-xl">EC</span>
                 </div>
-                <div class="space-y-2 flex-1 min-w-[200px]">
+                <div class="space-y-2 flex-1 min-w-0">
                     <div class="flex flex-wrap gap-2">
                         <label class="cursor-pointer px-3.5 py-2 bg-sky-500 hover:bg-sky-600 text-white rounded-xl text-xs font-semibold">
                             <span>Upload Logo Baru (PNG/JPG/WEBP)</span>
@@ -59,14 +59,14 @@
                     <input v-model="brandForm.login_footer_text" class="w-full px-3.5 py-2 border rounded-xl" placeholder="Contoh: Powered By : Al Azhar Cilacap (kosongkan untuk sembunyikan)" />
                     <p class="text-[11px] text-slate-400 mt-1">Ditampilkan di bagian bawah kartu login. Kosongkan jika ingin menyembunyikan footer.</p>
                 </div>
-                <div class="sm:col-span-2 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-start justify-between gap-3">
+                <div class="sm:col-span-2 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
                     <div>
                         <div class="text-xs font-semibold text-slate-800">Tampilkan Akun Demo Cepat di Halaman Login</div>
                         <p class="text-[11px] text-slate-500 mt-0.5">
                             Nonaktifkan (matikan) saat aplikasi sudah live di server produksi agar tombol login cepat demo tidak tampil untuk umum.
                         </p>
                     </div>
-                    <label class="inline-flex items-center gap-2 cursor-pointer shrink-0 pt-0.5">
+                    <label class="inline-flex items-center gap-2 cursor-pointer shrink-0">
                         <input v-model="brandForm.show_demo_login" type="checkbox" class="w-4 h-4 rounded text-sky-600 focus:ring-sky-500" />
                         <span class="text-xs font-semibold" :class="brandForm.show_demo_login ? 'text-sky-700' : 'text-slate-500'">
                             {{ brandForm.show_demo_login ? 'Tampil' : 'Disembunyikan' }}
@@ -75,8 +75,8 @@
                 </div>
             </div>
 
-            <div class="flex items-center gap-3">
-                <button @click="saveBranding" class="px-4 py-2 bg-sky-500 hover:bg-sky-600 text-white rounded-xl text-xs font-semibold">
+            <div class="flex flex-wrap items-center gap-3">
+                <button @click="saveBranding" class="w-full sm:w-auto px-4 py-2.5 sm:py-2 bg-sky-500 hover:bg-sky-600 text-white rounded-xl text-xs font-semibold">
                     Simpan Logo & Identitas
                 </button>
                 <span v-if="brandNotice" class="text-xs text-emerald-600 font-medium">{{ brandNotice }}</span>
@@ -84,67 +84,69 @@
         </div>
 
         <!-- Units & Users (Super Admin) -->
-        <div v-if="activeTab === 'users' && auth.isSuperAdmin" class="grid lg:grid-cols-2 gap-6">
-            <div class="bg-white rounded-2xl border border-sky-100 p-5 shadow-sm space-y-4">
+        <div v-if="activeTab === 'users' && auth.isSuperAdmin" class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+            <div class="bg-white rounded-2xl border border-sky-100 p-4 sm:p-5 shadow-sm space-y-4 min-w-0">
                 <h3 class="font-semibold text-slate-900">Manajemen Unit / Divisi</h3>
-                <div class="flex gap-2">
-                    <input v-model="newUnit.code" placeholder="Kode (cth: HUMAS)" class="w-28 px-3 py-1.5 border rounded-xl text-xs" />
-                    <input v-model="newUnit.name" placeholder="Nama Unit" class="flex-1 px-3 py-1.5 border rounded-xl text-xs" />
-                    <button @click="createUnit" class="px-3 py-1.5 bg-sky-500 hover:bg-sky-600 text-white rounded-xl text-xs font-semibold">Tambah</button>
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <input v-model="newUnit.code" placeholder="Kode (cth: HUMAS)" class="w-full sm:w-28 px-3 py-2 sm:py-1.5 border rounded-xl text-xs min-w-0" />
+                    <input v-model="newUnit.name" placeholder="Nama Unit" class="w-full sm:flex-1 px-3 py-2 sm:py-1.5 border rounded-xl text-xs min-w-0" />
+                    <button @click="createUnit" class="w-full sm:w-auto px-3.5 py-2 sm:py-1.5 bg-sky-500 hover:bg-sky-600 text-white rounded-xl text-xs font-semibold shrink-0">Tambah</button>
                 </div>
                 <ul class="divide-y divide-slate-100 text-sm">
-                    <li v-for="u in units" :key="u.id" class="py-2.5 flex items-center justify-between gap-2">
+                    <li v-for="u in units" :key="u.id" class="py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                         <div class="min-w-0">
-                            <span class="font-mono text-xs bg-sky-50 text-sky-700 px-1.5 py-0.5 rounded mr-2">{{ u.code }}</span>
-                            <span class="font-medium text-slate-800">{{ u.name }}</span>
-                            <div class="text-[11px] text-slate-500 mt-0.5">Kepala: {{ u.head_user?.name || '-' }}</div>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="font-mono text-xs bg-sky-50 text-sky-700 px-1.5 py-0.5 rounded shrink-0">{{ u.code }}</span>
+                                <span class="font-medium text-slate-800 break-words">{{ u.name }}</span>
+                            </div>
+                            <div class="text-[11px] text-slate-500 mt-0.5 break-words">Kepala: {{ u.head_user?.name || '-' }}</div>
                         </div>
                         <div class="flex items-center gap-2 shrink-0">
-                            <button @click="openEditUnit(u)" class="px-2 py-1 text-xs font-medium text-sky-600 hover:bg-sky-50 rounded-lg">Edit</button>
-                            <button @click="deleteUnit(u)" class="px-2 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-lg">Hapus</button>
+                            <button @click="openEditUnit(u)" class="px-2.5 py-1 text-xs font-medium text-sky-600 bg-sky-50/70 hover:bg-sky-100 rounded-lg">Edit</button>
+                            <button @click="deleteUnit(u)" class="px-2.5 py-1 text-xs font-medium text-rose-600 bg-rose-50/70 hover:bg-rose-100 rounded-lg">Hapus</button>
                         </div>
                     </li>
                 </ul>
             </div>
 
-            <div class="bg-white rounded-2xl border border-sky-100 p-5 shadow-sm space-y-4">
+            <div class="bg-white rounded-2xl border border-sky-100 p-4 sm:p-5 shadow-sm space-y-4 min-w-0">
                 <h3 class="font-semibold text-slate-900">Manajemen Pengguna & RBAC</h3>
                 <form @submit.prevent="createUser" autocomplete="off" class="space-y-2.5">
-                    <div class="grid grid-cols-2 gap-2">
-                        <input v-model="newUser.name" autocomplete="off" placeholder="Nama Lengkap" class="px-3 py-1.5 border rounded-xl text-xs" />
-                        <input v-model="newUser.email" autocomplete="new-email" type="email" placeholder="Email" class="px-3 py-1.5 border rounded-xl text-xs" />
-                        <input v-model="newUser.phone" autocomplete="off" name="wa_phone" placeholder="No. WA (08xxx / 628xxx)" class="px-3 py-1.5 border rounded-xl text-xs" />
-                        <input v-model="newUser.password" autocomplete="new-password" type="password" placeholder="Password min 8" class="px-3 py-1.5 border rounded-xl text-xs" />
-                        <select v-model="newUser.role" class="px-3 py-1.5 border rounded-xl text-xs">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <input v-model="newUser.name" autocomplete="off" placeholder="Nama Lengkap" class="w-full min-w-0 px-3 py-2 sm:py-1.5 border rounded-xl text-xs" />
+                        <input v-model="newUser.email" autocomplete="new-email" type="email" placeholder="Email" class="w-full min-w-0 px-3 py-2 sm:py-1.5 border rounded-xl text-xs" />
+                        <input v-model="newUser.phone" autocomplete="off" name="wa_phone" placeholder="No. WA (08xxx / 628xxx)" class="w-full min-w-0 px-3 py-2 sm:py-1.5 border rounded-xl text-xs" />
+                        <input v-model="newUser.password" autocomplete="new-password" type="password" placeholder="Password min 8" class="w-full min-w-0 px-3 py-2 sm:py-1.5 border rounded-xl text-xs" />
+                        <select v-model="newUser.role" class="w-full min-w-0 px-3 py-2 sm:py-1.5 border rounded-xl text-xs bg-white">
                             <option value="tu">Tata Usaha</option>
                             <option value="sekretaris">Sekretaris</option>
                             <option value="pimpinan">Pimpinan</option>
                             <option value="unit_user">User Unit</option>
                             <option value="super_admin">Super Admin</option>
                         </select>
-                        <select v-model="newUser.unit_id" class="px-3 py-1.5 border rounded-xl text-xs">
+                        <select v-model="newUser.unit_id" class="w-full min-w-0 px-3 py-2 sm:py-1.5 border rounded-xl text-xs bg-white">
                             <option :value="null">-- Pilih Unit --</option>
                             <option v-for="u in units" :key="u.id" :value="u.id">{{ u.name }}</option>
                         </select>
                     </div>
-                    <button type="submit" class="px-3 py-1.5 bg-sky-500 hover:bg-sky-600 text-white rounded-xl text-xs font-semibold">Tambah User</button>
+                    <button type="submit" class="w-full sm:w-auto px-4 py-2 sm:py-1.5 bg-sky-500 hover:bg-sky-600 text-white rounded-xl text-xs font-semibold">Tambah User</button>
                 </form>
-                <div class="max-h-72 overflow-y-auto divide-y divide-slate-100 text-xs">
-                    <div v-for="usr in users" :key="usr.id" class="py-2.5 flex items-center justify-between gap-2">
+                <div class="max-h-80 overflow-y-auto divide-y divide-slate-100 text-xs">
+                    <div v-for="usr in users" :key="usr.id" class="py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                         <div class="min-w-0">
                             <div class="font-semibold text-slate-800 flex items-center gap-1.5">
                                 <span class="truncate">{{ usr.name }}</span>
-                                <span v-if="!usr.is_active" class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px]">Nonaktif</span>
+                                <span v-if="!usr.is_active" class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] shrink-0">Nonaktif</span>
                             </div>
                             <div class="text-slate-500 truncate">{{ usr.email }} · {{ usr.phone || '-' }}</div>
                         </div>
-                        <div class="flex items-center gap-1.5 shrink-0">
+                        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                             <span class="px-2 py-0.5 rounded bg-sky-50 text-sky-700 font-medium">{{ usr.role }}</span>
-                            <button @click="openEditUser(usr)" class="px-2 py-1 text-xs font-medium text-sky-600 hover:bg-sky-50 rounded-lg">Edit</button>
+                            <button @click="openEditUser(usr)" class="px-2.5 py-1 text-xs font-medium text-sky-600 bg-sky-50/70 hover:bg-sky-100 rounded-lg">Edit</button>
                             <button
                                 v-if="usr.id !== auth.user?.id"
                                 @click="deleteUser(usr)"
-                                class="px-2 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-lg"
+                                class="px-2.5 py-1 text-xs font-medium text-rose-600 bg-rose-50/70 hover:bg-rose-100 rounded-lg"
                             >
                                 Hapus
                             </button>
@@ -156,18 +158,18 @@
 
         <!-- Settings & WA CRM -->
         <div v-if="activeTab === 'settings' && auth.isSuperAdmin" class="space-y-5">
-            <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4 min-w-0">
                 <h3 class="font-semibold text-slate-900">Konfigurasi Integrasi WA CRM & Sistem</h3>
-                <div class="grid md:grid-cols-2 gap-4 text-sm">
-                    <div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                    <div class="min-w-0">
                         <label class="block text-xs font-medium text-slate-600 mb-1">Base URL WA CRM</label>
                         <input v-model="settings.wa_crm_base_url" class="w-full px-3 py-2 border rounded-lg text-sm" />
                     </div>
-                    <div>
+                    <div class="min-w-0">
                         <label class="block text-xs font-medium text-slate-600 mb-1">X-API-Key WA CRM</label>
                         <input v-model="settings.wa_crm_api_key" placeholder="wacrm_xxxx..." class="w-full px-3 py-2 border rounded-lg text-sm" />
                     </div>
-                    <div class="md:col-span-2">
+                    <div class="md:col-span-2 min-w-0">
                         <label class="block text-xs font-medium text-slate-600 mb-1">
                             Session ID WA Khusus (Opsional — mengunci ke 1 sesi instansi ini)
                         </label>
@@ -180,39 +182,41 @@
                             Jika 1 akun WA CRM memiliki beberapa nomor/klien, isi Session ID atau klik <strong>Buat Sesi WA Baru</strong> di bawah agar nomor lain tidak tampil.
                         </p>
                     </div>
-                    <div>
+                    <div class="min-w-0">
                         <label class="block text-xs font-medium text-slate-600 mb-1">Format Penomoran Agenda Masuk</label>
                         <input v-model="settings.agenda_format_incoming" class="w-full px-3 py-2 border rounded-lg text-sm font-mono" />
                     </div>
-                    <div>
+                    <div class="min-w-0">
                         <label class="block text-xs font-medium text-slate-600 mb-1">Format Penomoran Surat Keluar</label>
                         <input v-model="settings.agenda_format_outgoing" class="w-full px-3 py-2 border rounded-lg text-sm font-mono" />
                     </div>
-                    <div class="md:col-span-2">
+                    <div class="md:col-span-2 min-w-0">
                         <label class="block text-xs font-medium text-slate-600 mb-1">Grup WA Rekap Harian (@g.us)</label>
-                        <div class="flex gap-2">
-                            <input v-model="settings.wa_crm_daily_group_jid" placeholder="120363xxxxxxxxxx@g.us" class="flex-1 px-3 py-2 border rounded-lg text-sm font-mono" />
-                            <button @click="fetchWaGroups" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs font-semibold">Ambil Daftar Grup WA</button>
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <input v-model="settings.wa_crm_daily_group_jid" placeholder="120363xxxxxxxxxx@g.us" class="w-full sm:flex-1 min-w-0 px-3 py-2 border rounded-lg text-sm font-mono" />
+                            <button @click="fetchWaGroups" class="w-full sm:w-auto px-3 py-2 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs font-semibold shrink-0">Ambil Daftar Grup WA</button>
                         </div>
                         <div v-if="waGroups.length" class="mt-2 flex flex-wrap gap-1.5">
                             <button
                                 v-for="g in waGroups"
                                 :key="g.jid || g.id"
                                 @click="settings.wa_crm_daily_group_jid = g.jid || g.id"
-                                class="px-2 py-1 rounded bg-emerald-50 text-emerald-700 text-xs border border-emerald-200"
+                                class="px-2 py-1 rounded bg-emerald-50 text-emerald-700 text-xs border border-emerald-200 text-left break-all"
                             >
                                 {{ g.name || g.subject }} ({{ g.jid || g.id }})
                             </button>
                         </div>
                     </div>
                 </div>
-                <button @click="saveSettings" class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-xs font-semibold">Simpan Pengaturan</button>
-                <span v-if="savedNotice" class="ml-3 text-xs text-emerald-600 font-medium">{{ savedNotice }}</span>
+                <div class="flex flex-wrap items-center gap-3">
+                    <button @click="saveSettings" class="w-full sm:w-auto px-4 py-2.5 sm:py-2 bg-indigo-600 text-white rounded-lg text-xs font-semibold">Simpan Pengaturan</button>
+                    <span v-if="savedNotice" class="text-xs text-emerald-600 font-medium">{{ savedNotice }}</span>
+                </div>
             </div>
 
             <!-- Koneksi & Scan QR WhatsApp Langsung -->
-            <div class="grid lg:grid-cols-2 gap-5">
-                <div class="bg-white rounded-2xl border border-sky-100 p-5 shadow-sm space-y-4">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <div class="bg-white rounded-2xl border border-sky-100 p-4 sm:p-5 shadow-sm space-y-4 min-w-0">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <h3 class="font-semibold text-slate-900">Koneksi &amp; Scan QR WhatsApp</h3>
@@ -238,12 +242,12 @@
                             <input
                                 v-model="newWaSessionName"
                                 placeholder="Nama Sesi (mis. Surat Instansi)"
-                                class="flex-1 min-w-[160px] px-3 py-2 bg-white border border-amber-300 rounded-xl text-xs"
+                                class="w-full sm:flex-1 min-w-0 px-3 py-2 bg-white border border-amber-300 rounded-xl text-xs"
                             />
                             <button
                                 @click="createNewWaSession"
                                 :disabled="waQrLoading || !newWaSessionName.trim()"
-                                class="px-3.5 py-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white rounded-xl font-semibold"
+                                class="w-full sm:w-auto px-3.5 py-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white rounded-xl font-semibold shrink-0"
                             >
                                 + Buat Sesi WA Baru &amp; Kunci
                             </button>
@@ -287,7 +291,7 @@
                             v-if="waQrResult.qr_data_uri"
                             :src="waQrResult.qr_data_uri"
                             alt="QR WhatsApp"
-                            class="w-52 h-52 mx-auto rounded-xl border border-slate-200 bg-white p-2 shadow-sm"
+                            class="w-44 h-44 sm:w-52 sm:h-52 max-w-full mx-auto rounded-xl border border-slate-200 bg-white p-2 shadow-sm"
                         />
                         <div class="text-xs font-semibold" :class="waQrResult.status === 'connected' ? 'text-emerald-700' : 'text-slate-700'">
                             Status Sesi: <span class="uppercase font-mono">{{ waQrResult.status }}</span>
@@ -306,7 +310,7 @@
                 </div>
 
                 <!-- Tes Kirim Pesan WA (Teks, Gambar, PDF) -->
-                <div class="bg-white rounded-2xl border border-sky-100 p-5 shadow-sm space-y-4">
+                <div class="bg-white rounded-2xl border border-sky-100 p-4 sm:p-5 shadow-sm space-y-4 min-w-0">
                     <div>
                         <h3 class="font-semibold text-slate-900">Tes Kirim Pesan WhatsApp</h3>
                         <p class="text-xs text-slate-500">Uji pengiriman teks, gambar (JPG/PNG), maupun lampiran dokumen PDF langsung ke nomor/grup tujuan.</p>
@@ -416,21 +420,21 @@
         </div>
 
         <!-- Classification Codes -->
-        <div v-if="activeTab === 'classifications'" class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div v-if="activeTab === 'classifications'" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4 min-w-0">
             <h3 class="font-semibold text-slate-900">Kode Klasifikasi & Jadwal Retensi</h3>
-            <div v-if="auth.isSuperAdmin" class="flex flex-wrap gap-2">
-                <input v-model="newClass.code" placeholder="Kode (cth: 005)" class="w-24 px-3 py-1.5 border rounded-lg text-xs" />
-                <input v-model="newClass.name" placeholder="Nama Klasifikasi" class="flex-1 px-3 py-1.5 border rounded-lg text-xs" />
-                <input v-model.number="newClass.retention_active_years" type="number" placeholder="Aktif (thn)" class="w-24 px-3 py-1.5 border rounded-lg text-xs" />
-                <input v-model.number="newClass.retention_inactive_years" type="number" placeholder="Inaktif (thn)" class="w-24 px-3 py-1.5 border rounded-lg text-xs" />
-                <button @click="createClassification" class="px-3 py-1.5 bg-indigo-600 text-white rounded-lg text-xs font-semibold">Tambah</button>
+            <div v-if="auth.isSuperAdmin" class="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+                <input v-model="newClass.code" placeholder="Kode (cth: 005)" class="w-full sm:w-24 px-3 py-2 sm:py-1.5 border rounded-lg text-xs min-w-0" />
+                <input v-model="newClass.name" placeholder="Nama Klasifikasi" class="col-span-2 sm:flex-1 px-3 py-2 sm:py-1.5 border rounded-lg text-xs min-w-0" />
+                <input v-model.number="newClass.retention_active_years" type="number" placeholder="Aktif (thn)" class="w-full sm:w-24 px-3 py-2 sm:py-1.5 border rounded-lg text-xs min-w-0" />
+                <input v-model.number="newClass.retention_inactive_years" type="number" placeholder="Inaktif (thn)" class="w-full sm:w-24 px-3 py-2 sm:py-1.5 border rounded-lg text-xs min-w-0" />
+                <button @click="createClassification" class="col-span-2 sm:col-span-1 sm:w-auto px-3 py-2 sm:py-1.5 bg-indigo-600 text-white rounded-lg text-xs font-semibold">Tambah</button>
             </div>
             <div class="flex flex-wrap gap-2 items-center">
                 <input
                     v-model="classFilters.search"
                     @input="classFilters.page = 1; loadClassifications()"
                     placeholder="Cari kode / nama klasifikasi..."
-                    class="flex-1 min-w-[200px] px-3 py-1.5 border border-sky-200 rounded-lg text-xs"
+                    class="w-full sm:flex-1 min-w-0 px-3 py-2 sm:py-1.5 border border-sky-200 rounded-lg text-xs"
                 />
             </div>
             <div class="overflow-x-auto">
@@ -467,24 +471,24 @@
         </div>
 
         <!-- Dead Letter Queue & Notification Logs -->
-        <div v-if="activeTab === 'notifications' && auth.isSuperAdmin" class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div v-if="activeTab === 'notifications' && auth.isSuperAdmin" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4 min-w-0">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <h3 class="font-semibold text-slate-900">Log Notifikasi & Dead Letter Queue (DLQ)</h3>
                 <button @click="loadNotifications" class="px-3 py-1.5 bg-slate-100 rounded-lg text-xs font-medium">Muat Ulang</button>
             </div>
-            <div class="flex flex-wrap gap-2">
+            <div class="grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
                 <input
                     v-model="notifFilters.search"
                     @input="notifFilters.page = 1; loadNotifications()"
                     placeholder="Cari tujuan, event, atau pesan error..."
-                    class="flex-1 min-w-[200px] px-3 py-1.5 border border-sky-200 rounded-lg text-xs"
+                    class="w-full sm:flex-1 min-w-0 px-3 py-2 sm:py-1.5 border border-sky-200 rounded-lg text-xs"
                 />
-                <select v-model="notifFilters.channel" @change="notifFilters.page = 1; loadNotifications()" class="px-3 py-1.5 border border-sky-200 rounded-lg text-xs">
+                <select v-model="notifFilters.channel" @change="notifFilters.page = 1; loadNotifications()" class="w-full sm:w-auto px-3 py-2 sm:py-1.5 border border-sky-200 rounded-lg text-xs bg-white">
                     <option value="">Semua Kanal</option>
                     <option value="wa">WhatsApp</option>
                     <option value="email">Email</option>
                 </select>
-                <select v-model="notifFilters.status" @change="notifFilters.page = 1; loadNotifications()" class="px-3 py-1.5 border border-sky-200 rounded-lg text-xs">
+                <select v-model="notifFilters.status" @change="notifFilters.page = 1; loadNotifications()" class="w-full sm:w-auto px-3 py-2 sm:py-1.5 border border-sky-200 rounded-lg text-xs bg-white">
                     <option value="">Semua Status</option>
                     <option value="sent">Sent</option>
                     <option value="queued">Queued</option>
@@ -543,7 +547,7 @@
         </div>
 
         <!-- License & Server Lock (Super Admin) -->
-        <div v-if="activeTab === 'license' && auth.isSuperAdmin" class="bg-white rounded-2xl border border-sky-100 p-5 shadow-sm space-y-5">
+        <div v-if="activeTab === 'license' && auth.isSuperAdmin" class="bg-white rounded-2xl border border-sky-100 p-4 sm:p-5 shadow-sm space-y-5 min-w-0">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <h3 class="font-semibold text-slate-900">Lisensi Domain &amp; Penguncian Server</h3>
@@ -568,8 +572,8 @@
             <div v-if="licenseInfo" class="grid sm:grid-cols-2 gap-3 text-xs bg-sky-50/70 border border-sky-100 rounded-2xl p-4">
                 <div><strong>Driver Lisensi:</strong> <span class="font-mono uppercase">{{ licenseInfo.driver || 'offline' }}</span> <span v-if="licenseInfo.product" class="text-slate-500">({{ licenseInfo.product }})</span></div>
                 <div><strong>Mode Penegakan:</strong> {{ licenseInfo.enforced ? 'Ketat (Production)' : 'Dev / Lokal' }}</div>
-                <div><strong>Domain Aktif:</strong> <span class="font-mono">{{ licenseInfo.current_host }}</span></div>
-                <div><strong>Hostname / IP Server:</strong> <span class="font-mono">{{ licenseInfo.server?.hostname }} ({{ licenseInfo.server?.server_ip }})</span></div>
+                <div><strong>Domain Aktif:</strong> <span class="font-mono break-all">{{ licenseInfo.current_host }}</span></div>
+                <div><strong>Hostname / IP Server:</strong> <span class="font-mono break-all">{{ licenseInfo.server?.hostname }} ({{ licenseInfo.server?.server_ip }})</span></div>
                 <div class="sm:col-span-2"><strong>Keterangan:</strong> {{ licenseInfo.reason }}</div>
                 <div v-if="licenseInfo.server?.machine_id" class="sm:col-span-2">
                     <strong>Machine ID (32-hex untuk Server Lisensi Online):</strong>
@@ -632,7 +636,7 @@
             <div v-else class="space-y-2 text-sm">
                 <label class="block text-xs font-medium text-slate-600">Aktivasi / Perbarui File Lisensi (<code>license.key</code>)</label>
                 <div class="flex flex-wrap gap-2 items-center">
-                    <input type="file" accept=".key,.json,.txt" @change="onLicenseFile" class="text-xs" />
+                    <input type="file" accept=".key,.json,.txt" @change="onLicenseFile" class="text-xs w-full max-w-full" />
                 </div>
                 <textarea v-model="licenseText" rows="3" placeholder="Atau tempel isi file license.key JSON di sini..." class="w-full px-3 py-2 border rounded-xl font-mono text-xs"></textarea>
                 <div class="flex items-center gap-3">
@@ -648,7 +652,7 @@
         <LetterheadTemplatePanel v-if="activeTab === 'letterhead' && canManageTemplates" />
 
         <!-- Penomoran Surat & Tracking Counter (Super Admin & TU) -->
-        <div v-if="activeTab === 'numbering' && canManageTemplates" class="bg-white rounded-2xl border border-sky-100 p-5 shadow-sm space-y-5">
+        <div v-if="activeTab === 'numbering' && canManageTemplates" class="bg-white rounded-2xl border border-sky-100 p-4 sm:p-5 shadow-sm space-y-5 min-w-0">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <h3 class="font-semibold text-slate-900">Tracking &amp; Pengaturan Penomoran Surat</h3>
@@ -670,16 +674,16 @@
                 <code class="mx-1 px-1.5 py-0.5 bg-white rounded border">{SEQ}</code> (Nomor urut 4 digit).
             </div>
 
-            <div class="grid md:grid-cols-2 gap-4">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div
                     v-for="item in [
                         { key: 'outgoing', title: 'Penomoran Surat Keluar', badgeClass: 'bg-sky-100 text-sky-800' },
                         { key: 'incoming', title: 'Penomoran Agenda Surat Masuk', badgeClass: 'bg-emerald-100 text-emerald-800' },
                     ]"
                     :key="item.key"
-                    class="rounded-2xl border border-slate-200 p-4 space-y-3 bg-slate-50/40"
+                    class="rounded-2xl border border-slate-200 p-4 space-y-3 bg-slate-50/40 min-w-0"
                 >
-                    <div class="flex items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
                         <h4 class="font-semibold text-sm text-slate-900">{{ item.title }}</h4>
                         <span v-if="agendaStatus[item.key]" :class="['px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold', item.badgeClass]">
                             {{ agendaStatus[item.key].sequence_key }}
@@ -687,13 +691,13 @@
                     </div>
 
                     <div v-if="agendaStatus[item.key]" class="p-3 rounded-xl bg-white border border-slate-200 text-xs space-y-1.5">
-                        <div class="flex items-center justify-between">
+                        <div class="flex flex-wrap items-center justify-between gap-1">
                             <span class="text-slate-500">Nomor Berikutnya:</span>
-                            <span class="font-mono font-bold text-sky-700">{{ agendaStatus[item.key].next_preview }}</span>
+                            <span class="font-mono font-bold text-sky-700 break-all">{{ agendaStatus[item.key].next_preview }}</span>
                         </div>
-                        <div class="flex items-center justify-between">
+                        <div class="flex flex-wrap items-center justify-between gap-1">
                             <span class="text-slate-500">Terakhir Digunakan (#{{ agendaStatus[item.key].last_number }}):</span>
-                            <span class="font-mono font-semibold text-slate-800">{{ agendaStatus[item.key].latest_letter?.number || agendaStatus[item.key].last_formatted || 'Belum ada' }}</span>
+                            <span class="font-mono font-semibold text-slate-800 break-all">{{ agendaStatus[item.key].latest_letter?.number || agendaStatus[item.key].last_formatted || 'Belum ada' }}</span>
                         </div>
                         <div v-if="agendaStatus[item.key].latest_letter" class="pt-1 border-t border-slate-100 text-[11px] text-slate-600">
                             <div class="truncate"><strong>Perihal:</strong> {{ agendaStatus[item.key].latest_letter.subject }}</div>
@@ -735,20 +739,20 @@
         </div>
 
         <!-- Immutable Audit Logs -->
-        <div v-if="activeTab === 'audit'" class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2">
+        <div v-if="activeTab === 'audit'" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4 min-w-0">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
                 <div>
                     <h3 class="font-semibold text-slate-900">Immutable Audit Trail</h3>
                     <p class="text-xs text-slate-500">Log bersifat append-only (tidak dapat diubah atau dihapus oleh siapa pun termasuk Super Admin).</p>
                 </div>
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-2 w-full sm:w-auto">
                     <input
                         v-model="auditFilters.search"
                         @input="auditFilters.page = 1; loadAuditLogs()"
                         placeholder="Cari aktor, aksi, atau IP..."
-                        class="px-3 py-1.5 border border-sky-200 rounded-lg text-xs"
+                        class="flex-1 min-w-0 px-3 py-2 sm:py-1.5 border border-sky-200 rounded-lg text-xs"
                     />
-                    <button @click="loadAuditLogs" class="px-3 py-1.5 bg-slate-100 rounded-lg text-xs font-medium">Refresh</button>
+                    <button @click="loadAuditLogs" class="px-3 py-2 sm:py-1.5 bg-slate-100 rounded-lg text-xs font-medium shrink-0">Refresh</button>
                 </div>
             </div>
             <div class="overflow-x-auto">
@@ -782,7 +786,7 @@
         </div>
         <!-- Edit Unit Modal -->
         <div v-if="editingUnit" class="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
-            <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
+            <div class="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 space-y-4 shadow-xl">
                 <h4 class="font-semibold text-slate-900">Edit Unit / Divisi</h4>
                 <div class="space-y-3 text-sm">
                     <div>
@@ -810,7 +814,7 @@
 
         <!-- Edit User Modal -->
         <div v-if="editingUser" class="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
-            <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
+            <div class="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 space-y-4 shadow-xl">
                 <h4 class="font-semibold text-slate-900">Edit Pengguna & RBAC</h4>
                 <div class="space-y-3 text-sm">
                     <div>
@@ -825,7 +829,7 @@
                         <label class="block text-xs font-medium text-slate-600 mb-1">No. WhatsApp (628xxx)</label>
                         <input v-model="editingUser.phone" class="w-full px-3 py-2 border rounded-xl" placeholder="08xxx / 628xxx" />
                     </div>
-                    <div class="grid grid-cols-2 gap-2">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <div>
                             <label class="block text-xs font-medium text-slate-600 mb-1">Role</label>
                             <select v-model="editingUser.role" class="w-full px-3 py-2 border rounded-xl">
@@ -862,12 +866,12 @@
 
         <!-- Edit Classification Modal -->
         <div v-if="editingClass" class="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
-            <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
+            <div class="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 space-y-4 shadow-xl">
                 <h4 class="font-semibold text-slate-900">Edit Kode Klasifikasi</h4>
                 <div class="space-y-3 text-sm">
                     <input v-model="editingClass.code" placeholder="Kode" class="w-full px-3 py-2 border rounded-xl" />
                     <input v-model="editingClass.name" placeholder="Nama Klasifikasi" class="w-full px-3 py-2 border rounded-xl" />
-                    <div class="grid grid-cols-2 gap-2">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <div>
                             <label class="block text-xs text-slate-600 mb-1">Retensi Aktif (thn)</label>
                             <input v-model.number="editingClass.retention_active_years" type="number" class="w-full px-3 py-2 border rounded-xl" />
