@@ -37,6 +37,7 @@ Route::middleware(['auth:sanctum', 'magic.scope'])->group(function () {
     Route::get('/templates', [MasterConfigController::class, 'templates']);
 
     // Contacts (TU, Sekretaris, Unit User, Super Admin)
+    Route::get('/contact-categories', [ContactController::class, 'categories']);
     Route::get('/contacts', [ContactController::class, 'index']);
     Route::post('/contacts', [ContactController::class, 'store'])
         ->middleware('role:super_admin,tu,sekretaris,unit_user');
@@ -131,6 +132,10 @@ Route::middleware(['auth:sanctum', 'magic.scope'])->group(function () {
         Route::post('/classifications', [MasterConfigController::class, 'storeClassification']);
         Route::put('/classifications/{classificationCode}', [MasterConfigController::class, 'updateClassification']);
         Route::delete('/classifications/{classificationCode}', [MasterConfigController::class, 'destroyClassification']);
+
+        Route::post('/contact-categories', [ContactController::class, 'storeCategory']);
+        Route::put('/contact-categories/{value}', [ContactController::class, 'updateCategory']);
+        Route::delete('/contact-categories/{value}', [ContactController::class, 'destroyCategory']);
 
         Route::get('/settings', [MasterConfigController::class, 'settings']);
         Route::put('/settings', [MasterConfigController::class, 'updateSettings']);

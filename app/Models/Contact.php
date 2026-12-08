@@ -17,6 +17,46 @@ class Contact extends Model
     public const TYPE_PARTNER = 'partner';
     public const TYPE_INTERNAL = 'internal';
 
+    public static function defaultCategories(): array
+    {
+        return [
+            ['value' => self::TYPE_GOVERNMENT, 'label' => 'Pemerintah'],
+            ['value' => self::TYPE_VENDOR, 'label' => 'Vendor'],
+            ['value' => self::TYPE_PARTNER, 'label' => 'Mitra'],
+            ['value' => self::TYPE_INTERNAL, 'label' => 'Internal'],
+        ];
+    }
+
+    /**
+     * Return active contact categories from system_settings, or defaults if not yet customized.
+     */
+    public static function categories(): array
+    {
+        $raw = SystemSetting::getValue('contact_categories', null);
+        if (! is_array($raw) || $raw === []) {
+            return self::defaultCategories();
+        }
+
+        $items = [];
+        $seen = [];
+        foreach ($raw as $entry) {
+            $value = trim((string) ($entry['value'] ?? ''));
+            $label = trim((string) ($entry['label'] ?? ''));
+            if ($value === '' || $label === '' || isset($seen[$value])) {
+                continue;
+            }
+            $seen[$value] = true;
+            $items[] = ['value' => $value, 'label' => $label];
+        }
+
+        return $items !== [] ? $items : self::defaultCategories();
+    }
+
+    public static function categoryValues(): array
+    {
+        return array_column(self::categories(), 'value');
+    }
+
     protected $fillable = [
         'name',
         'organization',
