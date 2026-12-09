@@ -541,5 +541,35 @@ class Stage6OutgoingAnalyticsTest extends TestCase
         ])->assertOk()
             ->assertJsonPath('data.header_mode', 'builder')
             ->assertJsonPath('data.banner_url', null);
+
+        // Enable underline toggles for letter number, subject (Hal), and Hijri date
+        $this->actingAs($tu)->post('/api/letterhead', [
+            'header_mode' => 'builder',
+            'org_name' => 'YAPIS IBNU SINA CILACAP',
+            'city' => 'Cilacap',
+            'show_hijri_date' => 1,
+            'underline_letter_number' => 1,
+            'underline_subject' => 1,
+            'underline_hijri_date' => 1,
+        ])->assertOk()
+            ->assertJsonPath('data.underline_letter_number', true)
+            ->assertJsonPath('data.underline_subject', true)
+            ->assertJsonPath('data.underline_hijri_date', true);
+
+        $underlined = $this->actingAs($tu)->postJson('/api/outgoing', [
+            'subject' => 'Undangan Resmi Yayasan',
+            'letter_number' => '184.110.800.11.2026',
+            'priority' => 'biasa',
+            'template_id' => $tpl->id,
+            'contact_id' => $contact->id,
+            'letter_date' => '2026-11-23',
+            'body_content' => '<p>Isi surat uji garis bawah.</p>',
+            'body_is_html' => true,
+        ])->assertCreated();
+
+        $underlinedHtml = (string) $underlined->json('data.body_html');
+        $this->assertStringContainsString('<u>184.110.800.11.2026</u>', $underlinedHtml);
+        $this->assertStringContainsString('<strong><u>Undangan Resmi Yayasan</u></strong>', $underlinedHtml);
+        $this->assertStringContainsString('Cilacap, <u>13 Jumadil Akhir 1448 H</u><br>23 November 2026 M', $underlinedHtml);
     }
 }

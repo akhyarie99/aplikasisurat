@@ -157,16 +157,35 @@
                                 </div>
                             </template>
 
-                            <!-- Pengaturan Tanggal Pojok Kanan Atas Surat -->
-                            <div class="pt-2 border-t border-sky-100 grid sm:grid-cols-2 gap-2.5 items-end">
-                                <div>
-                                    <label class="block font-medium text-slate-600 mb-1">Kota Surat (Pojok Kanan Atas)</label>
-                                    <input v-model="head.city" class="w-full px-3 py-2 bg-white border border-sky-200 rounded-xl" placeholder="Contoh: Cilacap" />
+                            <!-- Pengaturan Tanggal Pojok Kanan Atas & Garis Bawah -->
+                            <div class="pt-2 border-t border-sky-100 space-y-2.5">
+                                <div class="grid sm:grid-cols-2 gap-2.5 items-end">
+                                    <div>
+                                        <label class="block font-medium text-slate-600 mb-1">Kota Surat (Pojok Kanan Atas)</label>
+                                        <input v-model="head.city" class="w-full px-3 py-2 bg-white border border-sky-200 rounded-xl" placeholder="Contoh: Cilacap" />
+                                    </div>
+                                    <label class="inline-flex items-center gap-2 py-2 px-3 bg-white border border-sky-200 rounded-xl cursor-pointer">
+                                        <input type="checkbox" v-model="head.show_hijri_date" class="rounded text-sky-600" />
+                                        <span class="font-medium text-slate-700">Sertakan Tanggal Hijriah (H / M)</span>
+                                    </label>
                                 </div>
-                                <label class="inline-flex items-center gap-2 py-2 px-3 bg-white border border-sky-200 rounded-xl cursor-pointer">
-                                    <input type="checkbox" v-model="head.show_hijri_date" class="rounded text-sky-600" />
-                                    <span class="font-medium text-slate-700">Sertakan Tanggal Hijriah (H / M)</span>
-                                </label>
+                                <div class="flex flex-wrap gap-3 pt-1">
+                                    <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-white border border-sky-200 rounded-lg cursor-pointer text-[11px]">
+                                        <input type="checkbox" v-model="head.underline_letter_number" class="rounded text-sky-600" />
+                                        <span>Garis bawah Nomor Surat</span>
+                                    </label>
+                                    <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-white border border-sky-200 rounded-lg cursor-pointer text-[11px]">
+                                        <input type="checkbox" v-model="head.underline_subject" class="rounded text-sky-600" />
+                                        <span>Garis bawah Hal / Perihal</span>
+                                    </label>
+                                    <label
+                                        v-if="head.show_hijri_date"
+                                        class="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-white border border-sky-200 rounded-lg cursor-pointer text-[11px]"
+                                    >
+                                        <input type="checkbox" v-model="head.underline_hijri_date" class="rounded text-sky-600" />
+                                        <span>Garis bawah Tanggal Hijriah</span>
+                                    </label>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -306,14 +325,14 @@
                                 <div class="flex justify-between items-start gap-3">
                                     <table class="border-collapse">
                                         <tbody>
-                                            <tr><td class="pr-2">Nomor</td><td class="pr-1.5">:</td><td>184.110.800.11.2026</td></tr>
+                                            <tr><td class="pr-2">Nomor</td><td class="pr-1.5">:</td><td><span :class="{ underline: head.underline_letter_number }">184.110.800.11.2026</span></td></tr>
                                             <tr><td class="pr-2">Lampiran</td><td class="pr-1.5">:</td><td>-</td></tr>
-                                            <tr><td class="pr-2">Hal</td><td class="pr-1.5">:</td><td><strong>Jawaban Surat Permohonan Kunjungan</strong></td></tr>
+                                            <tr><td class="pr-2">Hal</td><td class="pr-1.5">:</td><td><strong><span :class="{ underline: head.underline_subject }">Jawaban Surat Permohonan Kunjungan</span></strong></td></tr>
                                         </tbody>
                                     </table>
                                     <div class="text-right shrink-0">
                                         <template v-if="head.show_hijri_date">
-                                            <div>{{ previewCityPrefix }}13 Jumadil Akhir 1448 H</div>
+                                            <div>{{ previewCityPrefix }}<span :class="{ underline: head.underline_hijri_date }">13 Jumadil Akhir 1448 H</span></div>
                                             <div>23 November 2026 M</div>
                                         </template>
                                         <div v-else>{{ previewCityPrefix }}23 November 2026</div>
@@ -562,6 +581,9 @@ const head = reactive({
     contact_line: '',
     city: '',
     show_hijri_date: false,
+    underline_letter_number: false,
+    underline_subject: false,
+    underline_hijri_date: false,
     border_style: 'double',
     show_footer: true,
     footer_align: 'right',
@@ -685,6 +707,9 @@ const saveLetterhead = async () => {
         fd.append('show_header', head.show_header ? '1' : '0');
         fd.append('show_logo', head.show_logo ? '1' : '0');
         fd.append('show_hijri_date', head.show_hijri_date ? '1' : '0');
+        fd.append('underline_letter_number', head.underline_letter_number ? '1' : '0');
+        fd.append('underline_subject', head.underline_subject ? '1' : '0');
+        fd.append('underline_hijri_date', head.underline_hijri_date ? '1' : '0');
         fd.append('show_footer', head.show_footer ? '1' : '0');
         if (removeLogoFlag.value) fd.append('remove_logo', '1');
         if (logoFile.value) fd.append('logo', logoFile.value);

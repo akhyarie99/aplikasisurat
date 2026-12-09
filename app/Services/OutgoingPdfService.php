@@ -32,6 +32,9 @@ class OutgoingPdfService
             'contact_line' => 'E-mail: sekretariat@surat.local',
             'city' => '',
             'show_hijri_date' => false,
+            'underline_letter_number' => false,
+            'underline_subject' => false,
+            'underline_hijri_date' => false,
             'border_style' => 'double',
             'show_footer' => true,
             'footer_align' => 'right',
@@ -245,8 +248,11 @@ class OutgoingPdfService
             }
         }
         $prefixCity = $city !== '' ? e($city) . ', ' : '';
+        $hijriPart = ! empty($cfg['underline_hijri_date'])
+            ? '<u>' . e($tanggalHijriah) . '</u>'
+            : e($tanggalHijriah);
         $kotaTanggalKanan = ! empty($cfg['show_hijri_date'])
-            ? $prefixCity . e($tanggalHijriah) . '<br>' . e($tanggal) . ' M'
+            ? $prefixCity . $hijriPart . '<br>' . e($tanggal) . ' M'
             : $prefixCity . e($tanggal);
 
         $cName = trim((string) ($letter->contact?->name ?? ''));
@@ -261,7 +267,8 @@ class OutgoingPdfService
         }
 
         $lampiran = trim((string) ($options['lampiran'] ?? '')) ?: '-';
-        $perihal = e($letter->subject);
+        $nomorHtml = ! empty($cfg['underline_letter_number']) ? '<u>' . e($nomor) . '</u>' : e($nomor);
+        $perihal = ! empty($cfg['underline_subject']) ? '<u>' . e($letter->subject) . '</u>' : e($letter->subject);
         $contentIsHtml = (bool) ($options['content_is_html'] ?? false);
 
         if ($rawContent !== null) {
@@ -304,10 +311,10 @@ class OutgoingPdfService
             '{{isi_surat}}',
         ];
         $replacements = [
-            e($nomor),
+            $nomorHtml,
             e($lampiran),
             e($tanggal),
-            e($tanggalHijriah),
+            $hijriPart,
             e($city),
             $kotaTanggalKanan,
             e($penerima),
@@ -319,7 +326,7 @@ class OutgoingPdfService
         ];
 
         if (! $template) {
-            $body = '<p><strong>Nomor:</strong> ' . e($nomor) . '</p><p><strong>Perihal:</strong> ' . $perihal . '</p><div>' . $isi . '</div>';
+            $body = '<p><strong>Nomor:</strong> ' . $nomorHtml . '</p><p><strong>Perihal:</strong> ' . $perihal . '</p><div>' . $isi . '</div>';
             $footerHtml = $showFooter ? $this->renderGlobalFooterHtml($cfg) : '';
         } else {
             $body = str_replace($placeholders, $replacements, $template->body_template);
