@@ -21,12 +21,17 @@ class OutgoingPdfService
 
         $defaults = [
             'show_header' => true,
+            'header_mode' => 'builder',
+            'banner_filename' => null,
+            'banner_bottom_border' => 'none',
             'show_logo' => true,
             'logo_filename' => $brandLogo,
             'org_parent' => '',
             'org_name' => $brandName,
             'address_line' => 'Jl. Merdeka Utama No. 10, Pusat 10110 | Telp: (021) 555-0199',
             'contact_line' => 'E-mail: sekretariat@surat.local',
+            'city' => '',
+            'show_hijri_date' => false,
             'border_style' => 'double',
             'show_footer' => true,
             'footer_align' => 'right',
@@ -83,6 +88,21 @@ class OutgoingPdfService
 
     public function renderGlobalHeaderHtml(array $cfg): string
     {
+        if (($cfg['header_mode'] ?? 'builder') === 'image' && ! empty($cfg['banner_filename'])) {
+            $bannerDataUri = $this->getLogoDataUri($cfg['banner_filename']);
+            if ($bannerDataUri) {
+                $bannerBorder = match ($cfg['banner_bottom_border'] ?? 'none') {
+                    'double' => 'border-bottom:4px double #0f172a;padding-bottom:6px;',
+                    'solid' => 'border-bottom:2px solid #0f172a;padding-bottom:6px;',
+                    default => '',
+                };
+
+                return '<div style="width:100%;margin-bottom:14px;' . $bannerBorder . '">'
+                    . '<img src="' . $bannerDataUri . '" style="width:100%;height:auto;display:block;" alt="Kop Surat" />'
+                    . '</div>';
+            }
+        }
+
         $borderCss = match ($cfg['border_style'] ?? 'double') {
             'solid' => 'border-bottom:2px solid #0f172a;',
             'none' => '',
@@ -163,14 +183,84 @@ class OutgoingPdfService
         return $block;
     }
 
+    public function formatHijriDate(\DateTimeInterface $date): string
+    {
+        $d = (int) $date->format('j');
+        $m = (int) $date->format('n');
+        $y = (int) $date->format('Y');
+
+        if ($m < 3) {
+            $y--;
+            $m += 12;
+        }
+        $a = intdiv($y, 100);
+        $b = 2 - $a + intdiv($a, 4);
+        if ($y < 1583) {
+            $b = 0;
+        }
+        $jd = (int) floor(365.25 * ($y + 4716)) + (int) floor(30.6001 * ($m + 1)) + $d + $b - 1524;
+
+        $z = $jd - 1948439 + 10632;
+        $n = intdiv($z - 1, 10631);
+        $z = $z - 10631 * $n + 354;
+        $j = intdiv(10985 - $z, 5316) * intdiv(50 * $z, 17719) + intdiv($z, 5670) * intdiv(43 * $z, 15238);
+        $z = $z - intdiv(30 - $j, 15) * intdiv(17719 * $j, 50) - intdiv($j, 16) * intdiv(15238 * $j, 43) + 29;
+        $hMonth = intdiv(24 * $z, 709);
+        $hDay = $z - intdiv(709 * $hMonth, 24);
+        $hYear = 30 * $n + $j - 30;
+
+        $months = [
+            1 => 'Muharram',
+            2 => 'Safar',
+            3 => 'Rabiul Awal',
+            4 => 'Rabiul Akhir',
+            5 => 'Jumadil Awal',
+            6 => 'Jumadil Akhir',
+            7 => 'Rajab',
+            8 => 'Syaban',
+            9 => 'Ramadan',
+            10 => 'Syawal',
+            11 => 'Dzulkaidah',
+            12 => 'Dzulhijjah',
+        ];
+
+        return $hDay . ' ' . ($months[$hMonth] ?? '') . ' ' . $hYear . ' H';
+    }
+
     public function renderBodyHtml(Correspondence $letter, ?LetterTemplate $template = null, ?string $rawContent = null, array $options = []): string
     {
         $template = $template ?: $letter->template ?: LetterTemplate::where('is_active', true)->first();
         $cfg = $this->getLetterheadConfig();
 
         $nomor = $letter->letter_number ?: '[DRAFT — NOMOR TERKUNCI SAAT APPROVED]';
-        $tanggal = ($letter->letter_date ?? now())->locale('id')->translatedFormat('d F Y');
-        $penerima = $letter->contact?->organization ?: $letter->contact?->name ?: 'Pihak Terkait';
+        $dateObj = $letter->letter_date ?? now();
+        $tanggal = $dateObj->locale('id')->translatedFormat('d F Y');
+        $tanggalHijriah = $this->formatHijriDate($dateObj);
+
+        $city = trim((string) ($cfg['city'] ?? ''));
+        if ($city === '' && ! empty($cfg['footer_place_date']) && str_contains((string) $cfg['footer_place_date'], ',')) {
+            $candidate = trim(explode(',', (string) $cfg['footer_place_date'], 2)[0]);
+            if (! str_contains($candidate, '{{')) {
+                $city = $candidate;
+            }
+        }
+        $prefixCity = $city !== '' ? e($city) . ', ' : '';
+        $kotaTanggalKanan = ! empty($cfg['show_hijri_date'])
+            ? $prefixCity . e($tanggalHijriah) . '<br>' . e($tanggal) . ' M'
+            : $prefixCity . e($tanggal);
+
+        $cName = trim((string) ($letter->contact?->name ?? ''));
+        $cOrg = trim((string) ($letter->contact?->organization ?? ''));
+        $penerima = $cOrg ?: ($cName ?: 'Pihak Terkait');
+        if ($cName !== '' && $cOrg !== '' && mb_strtolower($cName) !== mb_strtolower($cOrg)) {
+            $penerimaBlok = '<strong>' . e($cName) . '</strong><br><strong>' . e($cOrg) . '</strong>';
+        } elseif ($cName !== '' || $cOrg !== '') {
+            $penerimaBlok = '<strong>' . e($cName ?: $cOrg) . '</strong>';
+        } else {
+            $penerimaBlok = '<strong>Pihak Terkait</strong>';
+        }
+
+        $lampiran = trim((string) ($options['lampiran'] ?? '')) ?: '-';
         $perihal = e($letter->subject);
         $contentIsHtml = (bool) ($options['content_is_html'] ?? false);
 
@@ -199,15 +289,40 @@ class OutgoingPdfService
                 : $this->renderGlobalHeaderHtml($cfg);
         }
 
+        $placeholders = [
+            '{{nomor_surat}}',
+            '{{lampiran}}',
+            '{{tanggal}}',
+            '{{tanggal_hijriah}}',
+            '{{kota}}',
+            '{{kota_tanggal_kanan}}',
+            '{{penerima}}',
+            '{{penerima_nama}}',
+            '{{penerima_instansi}}',
+            '{{penerima_blok}}',
+            '{{perihal}}',
+            '{{isi_surat}}',
+        ];
+        $replacements = [
+            e($nomor),
+            e($lampiran),
+            e($tanggal),
+            e($tanggalHijriah),
+            e($city),
+            $kotaTanggalKanan,
+            e($penerima),
+            e($cName ?: $penerima),
+            e($cOrg ?: $penerima),
+            $penerimaBlok,
+            $perihal,
+            $isi,
+        ];
+
         if (! $template) {
             $body = '<p><strong>Nomor:</strong> ' . e($nomor) . '</p><p><strong>Perihal:</strong> ' . $perihal . '</p><div>' . $isi . '</div>';
             $footerHtml = $showFooter ? $this->renderGlobalFooterHtml($cfg) : '';
         } else {
-            $body = str_replace(
-                ['{{nomor_surat}}', '{{tanggal}}', '{{penerima}}', '{{perihal}}', '{{isi_surat}}'],
-                [e($nomor), e($tanggal), e($penerima), $perihal, $isi],
-                $template->body_template
-            );
+            $body = str_replace($placeholders, $replacements, $template->body_template);
             $footerHtml = '';
             if ($showFooter) {
                 $footerHtml = (! $template->use_global_footer && $template->footer_html)
@@ -217,8 +332,8 @@ class OutgoingPdfService
         }
 
         $combined = str_replace(
-            ['{{nomor_surat}}', '{{tanggal}}', '{{penerima}}', '{{perihal}}'],
-            [e($nomor), e($tanggal), e($penerima), $perihal],
+            array_slice($placeholders, 0, -1),
+            array_slice($replacements, 0, -1),
             $headerHtml . $body . $footerHtml
         );
 

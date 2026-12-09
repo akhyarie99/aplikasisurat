@@ -44,55 +44,129 @@
                         </div>
 
                         <div v-if="head.show_header" class="space-y-3 text-xs">
-                            <div v-if="head.show_logo" class="flex flex-wrap items-center gap-3 p-3 bg-white rounded-xl border border-sky-100">
-                                <div class="w-14 h-14 rounded-xl bg-slate-50 border flex items-center justify-center overflow-hidden shrink-0">
-                                    <img v-if="logoPreview || head.logo_url" :src="logoPreview || head.logo_url" class="w-full h-full object-contain p-1" alt="Logo Kop" />
-                                    <span v-else class="text-[10px] text-slate-400">No Logo</span>
-                                </div>
-                                <div class="flex-1 min-w-[180px] space-y-1.5">
+                            <!-- Mode Pilih Jenis Kop -->
+                            <div class="grid grid-cols-2 gap-1.5 p-1 bg-white rounded-xl border border-sky-200">
+                                <button
+                                    type="button"
+                                    @click="head.header_mode = 'builder'"
+                                    :class="[
+                                        'py-1.5 px-2.5 rounded-lg text-[11px] font-semibold transition',
+                                        head.header_mode === 'builder' ? 'bg-sky-500 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900',
+                                    ]"
+                                >
+                                    Susun Kop (Logo + Teks)
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="head.header_mode = 'image'"
+                                    :class="[
+                                        'py-1.5 px-2.5 rounded-lg text-[11px] font-semibold transition',
+                                        head.header_mode === 'image' ? 'bg-sky-500 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900',
+                                    ]"
+                                >
+                                    Upload Gambar Kop Jadi
+                                </button>
+                            </div>
+
+                            <!-- Mode Upload Gambar Kop Surat Full Lebar -->
+                            <div v-if="head.header_mode === 'image'" class="space-y-3 p-3 bg-white rounded-xl border border-sky-200">
+                                <div class="space-y-2">
+                                    <label class="block font-semibold text-slate-700">Gambar Desain Kop Surat Utuh (PNG / JPG / WEBP, maks. 4MB)</label>
+                                    <div v-if="bannerPreview || head.banner_url" class="border border-slate-200 rounded-xl overflow-hidden bg-slate-50 p-1.5">
+                                        <img :src="bannerPreview || head.banner_url" class="w-full h-auto max-h-36 object-contain mx-auto" alt="Preview Kop Surat" />
+                                    </div>
                                     <div class="flex flex-wrap gap-2">
                                         <label class="cursor-pointer px-3 py-1.5 bg-sky-500 hover:bg-sky-600 text-white rounded-lg text-[11px] font-semibold">
-                                            <span>Upload Logo Kop (PNG/JPG)</span>
-                                            <input type="file" accept="image/png,image/jpeg,image/webp" class="hidden" @change="onLogoFile" />
+                                            <span>{{ bannerPreview || head.banner_url ? 'Ganti Gambar Kop' : 'Upload Desain Kop Surat' }}</span>
+                                            <input type="file" accept="image/png,image/jpeg,image/webp" class="hidden" @change="onBannerFile" />
                                         </label>
                                         <button
-                                            v-if="head.logo_url || logoPreview"
+                                            v-if="head.banner_url || bannerPreview"
                                             type="button"
-                                            @click="clearLogo"
+                                            @click="clearBanner"
                                             class="px-2.5 py-1.5 bg-white border border-rose-200 text-rose-600 rounded-lg text-[11px] font-semibold"
                                         >
-                                            Hapus Logo
+                                            Hapus Gambar Kop
                                         </button>
                                     </div>
-                                    <p class="text-[11px] text-slate-400">Otomatis memakai logo branding bila belum diunggah khusus.</p>
+                                    <p class="text-[11px] text-slate-500">
+                                        Cocok bila instansi sudah mempunyai file kop surat jadi (dari Canva, CorelDraw, Photoshop, atau ekspor Word). Disarankan rasio memanjang selebar kertas A4 (min. lebar 1200px).
+                                    </p>
+                                </div>
+                                <div>
+                                    <label class="block font-medium text-slate-600 mb-1">Garis Bawah Tambahan</label>
+                                    <select v-model="head.banner_bottom_border" class="w-full px-3 py-2 bg-white border border-sky-200 rounded-xl">
+                                        <option value="none">Tanpa Garis (Sudah ada di gambar kop)</option>
+                                        <option value="double">Tambah Garis Ganda</option>
+                                        <option value="solid">Tambah Garis Tunggal</option>
+                                    </select>
                                 </div>
                             </div>
 
-                            <div>
-                                <label class="block font-medium text-slate-600 mb-1">Baris 1 (Lembaga / Yayasan Induk — opsional)</label>
-                                <input v-model="head.org_parent" class="w-full px-3 py-2 bg-white border border-sky-200 rounded-xl" placeholder="Contoh: YAYASAN PENDIDIKAN ISLAM DAN SOSIAL (YAPIS) IBNU SINA" />
-                            </div>
-                            <div>
-                                <label class="block font-medium text-slate-600 mb-1">Baris 2 (Nama Instansi / Sekolah / Unit Utama) *</label>
-                                <input v-model="head.org_name" class="w-full px-3 py-2 bg-white border border-sky-200 rounded-xl font-semibold" placeholder="Contoh: KB & TK, SD, SMP ISLAM AL-AZHAR CILACAP" />
-                            </div>
-                            <div class="grid sm:grid-cols-2 gap-2.5">
+                            <!-- Mode Susun Kop (Logo + Teks) -->
+                            <template v-else>
+                                <div v-if="head.show_logo" class="flex flex-wrap items-center gap-3 p-3 bg-white rounded-xl border border-sky-100">
+                                    <div class="w-14 h-14 rounded-xl bg-slate-50 border flex items-center justify-center overflow-hidden shrink-0">
+                                        <img v-if="logoPreview || head.logo_url" :src="logoPreview || head.logo_url" class="w-full h-full object-contain p-1" alt="Logo Kop" />
+                                        <span v-else class="text-[10px] text-slate-400">No Logo</span>
+                                    </div>
+                                    <div class="flex-1 min-w-[180px] space-y-1.5">
+                                        <div class="flex flex-wrap gap-2">
+                                            <label class="cursor-pointer px-3 py-1.5 bg-sky-500 hover:bg-sky-600 text-white rounded-lg text-[11px] font-semibold">
+                                                <span>Upload Logo Kop (PNG/JPG)</span>
+                                                <input type="file" accept="image/png,image/jpeg,image/webp" class="hidden" @change="onLogoFile" />
+                                            </label>
+                                            <button
+                                                v-if="head.logo_url || logoPreview"
+                                                type="button"
+                                                @click="clearLogo"
+                                                class="px-2.5 py-1.5 bg-white border border-rose-200 text-rose-600 rounded-lg text-[11px] font-semibold"
+                                            >
+                                                Hapus Logo
+                                            </button>
+                                        </div>
+                                        <p class="text-[11px] text-slate-400">Otomatis memakai logo branding bila belum diunggah khusus.</p>
+                                    </div>
+                                </div>
+
                                 <div>
-                                    <label class="block font-medium text-slate-600 mb-1">Baris 3 (Alamat &amp; Telepon)</label>
-                                    <input v-model="head.address_line" class="w-full px-3 py-2 bg-white border border-sky-200 rounded-xl" placeholder="Alamat: Jl. Galunggung No.8 Telp. (0282) 532212" />
+                                    <label class="block font-medium text-slate-600 mb-1">Baris 1 (Lembaga / Yayasan Induk — opsional)</label>
+                                    <input v-model="head.org_parent" class="w-full px-3 py-2 bg-white border border-sky-200 rounded-xl" placeholder="Contoh: YAYASAN PENDIDIKAN ISLAM DAN SOSIAL (YAPIS) IBNU SINA" />
                                 </div>
                                 <div>
-                                    <label class="block font-medium text-slate-600 mb-1">Baris 4 (Email / Website)</label>
-                                    <input v-model="head.contact_line" class="w-full px-3 py-2 bg-white border border-sky-200 rounded-xl" placeholder="E-mail: instansi@domain.go.id" />
+                                    <label class="block font-medium text-slate-600 mb-1">Baris 2 (Nama Instansi / Sekolah / Unit Utama) *</label>
+                                    <input v-model="head.org_name" class="w-full px-3 py-2 bg-white border border-sky-200 rounded-xl font-semibold" placeholder="Contoh: KB & TK, SD, SMP ISLAM AL-AZHAR CILACAP" />
                                 </div>
-                            </div>
-                            <div>
-                                <label class="block font-medium text-slate-600 mb-1">Garis Pembatas Bawah Kop</label>
-                                <select v-model="head.border_style" class="w-full px-3 py-2 bg-white border border-sky-200 rounded-xl">
-                                    <option value="double">Garis Ganda Tebal-Tipis (Resmi)</option>
-                                    <option value="solid">Garis Tunggal</option>
-                                    <option value="none">Tanpa Garis</option>
-                                </select>
+                                <div class="grid sm:grid-cols-2 gap-2.5">
+                                    <div>
+                                        <label class="block font-medium text-slate-600 mb-1">Baris 3 (Alamat &amp; Telepon)</label>
+                                        <input v-model="head.address_line" class="w-full px-3 py-2 bg-white border border-sky-200 rounded-xl" placeholder="Alamat: Jl. Galunggung No.8 Telp. (0282) 532212" />
+                                    </div>
+                                    <div>
+                                        <label class="block font-medium text-slate-600 mb-1">Baris 4 (Email / Website)</label>
+                                        <input v-model="head.contact_line" class="w-full px-3 py-2 bg-white border border-sky-200 rounded-xl" placeholder="E-mail: instansi@domain.go.id" />
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block font-medium text-slate-600 mb-1">Garis Pembatas Bawah Kop</label>
+                                    <select v-model="head.border_style" class="w-full px-3 py-2 bg-white border border-sky-200 rounded-xl">
+                                        <option value="double">Garis Ganda Tebal-Tipis (Resmi)</option>
+                                        <option value="solid">Garis Tunggal</option>
+                                        <option value="none">Tanpa Garis</option>
+                                    </select>
+                                </div>
+                            </template>
+
+                            <!-- Pengaturan Tanggal Pojok Kanan Atas Surat -->
+                            <div class="pt-2 border-t border-sky-100 grid sm:grid-cols-2 gap-2.5 items-end">
+                                <div>
+                                    <label class="block font-medium text-slate-600 mb-1">Kota Surat (Pojok Kanan Atas)</label>
+                                    <input v-model="head.city" class="w-full px-3 py-2 bg-white border border-sky-200 rounded-xl" placeholder="Contoh: Cilacap" />
+                                </div>
+                                <label class="inline-flex items-center gap-2 py-2 px-3 bg-white border border-sky-200 rounded-xl cursor-pointer">
+                                    <input type="checkbox" v-model="head.show_hijri_date" class="rounded text-sky-600" />
+                                    <span class="font-medium text-slate-700">Sertakan Tanggal Hijriah (H / M)</span>
+                                </label>
                             </div>
                         </div>
                     </div>
@@ -185,39 +259,75 @@
                     <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-8 text-slate-900 text-[11px] leading-relaxed min-h-[380px] sm:min-h-[430px] flex flex-col justify-between overflow-x-auto">
                         <div>
                             <!-- Preview Header -->
-                            <div
-                                v-if="head.show_header"
-                                :class="[
-                                    'pb-3 mb-4',
-                                    head.border_style === 'double' ? 'border-b-4 border-double border-slate-900' : head.border_style === 'solid' ? 'border-b-2 border-slate-900' : '',
-                                ]"
-                            >
-                                <div class="flex items-center gap-3">
-                                    <div v-if="head.show_logo && (logoPreview || head.logo_url)" class="w-16 h-16 shrink-0 flex items-center justify-center">
-                                        <img :src="logoPreview || head.logo_url" class="w-16 h-16 object-contain" alt="Kop" />
-                                    </div>
-                                    <div class="flex-1 text-center">
-                                        <div v-if="head.org_parent" class="text-[11px] font-bold uppercase tracking-wide">{{ head.org_parent }}</div>
-                                        <div class="text-sm font-extrabold uppercase tracking-wide mt-0.5">{{ head.org_name || 'NAMA INSTANSI' }}</div>
-                                        <div v-if="head.address_line" class="text-[10px] text-slate-700 mt-0.5">{{ head.address_line }}</div>
-                                        <div v-if="head.contact_line" class="text-[10px] text-slate-700">{{ head.contact_line }}</div>
+                            <template v-if="head.show_header">
+                                <div
+                                    v-if="head.header_mode === 'image'"
+                                    :class="[
+                                        'mb-3',
+                                        head.banner_bottom_border === 'double' ? 'pb-1.5 border-b-4 border-double border-slate-900' : head.banner_bottom_border === 'solid' ? 'pb-1.5 border-b-2 border-slate-900' : '',
+                                    ]"
+                                >
+                                    <img
+                                        v-if="bannerPreview || head.banner_url"
+                                        :src="bannerPreview || head.banner_url"
+                                        class="w-full h-auto block"
+                                        alt="Kop Surat"
+                                    />
+                                    <div v-else class="py-4 px-3 rounded-lg border border-dashed border-sky-300 bg-sky-50/40 text-center text-[10px] text-slate-500">
+                                        Belum ada gambar kop surat diunggah — klik "Upload Desain Kop Surat" di sebelah kiri
                                     </div>
                                 </div>
-                            </div>
+                                <div
+                                    v-else
+                                    :class="[
+                                        'pb-3 mb-3',
+                                        head.border_style === 'double' ? 'border-b-4 border-double border-slate-900' : head.border_style === 'solid' ? 'border-b-2 border-slate-900' : '',
+                                    ]"
+                                >
+                                    <div class="flex items-center gap-3">
+                                        <div v-if="head.show_logo && (logoPreview || head.logo_url)" class="w-16 h-16 shrink-0 flex items-center justify-center">
+                                            <img :src="logoPreview || head.logo_url" class="w-16 h-16 object-contain" alt="Kop" />
+                                        </div>
+                                        <div class="flex-1 text-center">
+                                            <div v-if="head.org_parent" class="text-[11px] font-bold uppercase tracking-wide">{{ head.org_parent }}</div>
+                                            <div class="text-sm font-extrabold uppercase tracking-wide mt-0.5">{{ head.org_name || 'NAMA INSTANSI' }}</div>
+                                            <div v-if="head.address_line" class="text-[10px] text-slate-700 mt-0.5">{{ head.address_line }}</div>
+                                            <div v-if="head.contact_line" class="text-[10px] text-slate-700">{{ head.contact_line }}</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
                             <div v-else class="mb-4 py-2 px-3 rounded-lg border border-dashed border-slate-300 text-center text-[10px] text-slate-400">
                                 Kop Surat disembunyikan (cocok untuk mencetak pada kertas berkop fisik)
                             </div>
 
-                            <!-- Sample Body -->
-                            <div class="space-y-2 text-[11px]">
-                                <p>
-                                    Nomor : SK/2026/12/0001<br />
-                                    Tanggal : 05 Desember 2026<br />
-                                    Perihal : <strong>Balasan Surat Koordinasi</strong>
-                                </p>
-                                <p>Kepada Yth.<br /><strong>Pihak Instansi Terkait</strong><br />di Tempat</p>
+                            <!-- Sample Body (Sesuai Format Tata Naskah Resmi) -->
+                            <div class="space-y-2.5 text-[11px]">
+                                <div class="flex justify-between items-start gap-3">
+                                    <table class="border-collapse">
+                                        <tbody>
+                                            <tr><td class="pr-2">Nomor</td><td class="pr-1.5">:</td><td>184.110.800.11.2026</td></tr>
+                                            <tr><td class="pr-2">Lampiran</td><td class="pr-1.5">:</td><td>-</td></tr>
+                                            <tr><td class="pr-2">Hal</td><td class="pr-1.5">:</td><td><strong>Jawaban Surat Permohonan Kunjungan</strong></td></tr>
+                                        </tbody>
+                                    </table>
+                                    <div class="text-right shrink-0">
+                                        <template v-if="head.show_hijri_date">
+                                            <div>{{ previewCityPrefix }}13 Jumadil Akhir 1448 H</div>
+                                            <div>23 November 2026 M</div>
+                                        </template>
+                                        <div v-else>{{ previewCityPrefix }}23 November 2026</div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div>Ykh.</div>
+                                    <div class="font-bold">Hj. Sri Hartanti Sachroni, S.S.</div>
+                                    <div class="font-bold">Ketua Yayasan Sigma Mutiara Bunda</div>
+                                    <div>Di &ndash;</div>
+                                    <div class="pl-5">Tempat</div>
+                                </div>
                                 <p class="text-slate-600">
-                                    Dengan hormat, contoh paragraf isi surat balasan akan tampil di sini sesuai template yang dipilih...
+                                    Dengan hormat / <em>Assalamu`alaikum wr. wb.</em>, contoh naskah isi surat akan tampil di sini sesuai template yang dipilih...
                                 </p>
                             </div>
                         </div>
@@ -358,6 +468,7 @@
                 <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
                     <span class="text-slate-500 font-medium">Preset Cepat:</span>
                     <button type="button" @click="applyPreset('resmi')" class="px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 hover:bg-sky-100 font-semibold">Surat Resmi</button>
+                    <button type="button" @click="applyPreset('islami')" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-semibold">Surat Resmi Islami</button>
                     <button type="button" @click="applyPreset('balasan')" class="px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 hover:bg-sky-100 font-semibold">Surat Balasan</button>
                     <button type="button" @click="applyPreset('sk')" class="px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 hover:bg-sky-100 font-semibold">Surat Keputusan (SK)</button>
                 </div>
@@ -433,19 +544,24 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import api from '@/services/api';
 import QrPreviewBadge from '@/components/QrPreviewBadge.vue';
 import RichTextEditor from '@/components/RichTextEditor.vue';
 
 const head = reactive({
     show_header: true,
+    header_mode: 'builder',
+    banner_url: null,
+    banner_bottom_border: 'none',
     show_logo: true,
     logo_url: null,
     org_parent: '',
     org_name: '',
     address_line: '',
     contact_line: '',
+    city: '',
+    show_hijri_date: false,
     border_style: 'double',
     show_footer: true,
     footer_align: 'right',
@@ -463,8 +579,22 @@ const head = reactive({
 const logoFile = ref(null);
 const logoPreview = ref(null);
 const removeLogoFlag = ref(false);
+const bannerFile = ref(null);
+const bannerPreview = ref(null);
+const removeBannerFlag = ref(false);
 const savingHead = ref(false);
 const headNotice = ref('');
+
+const previewCityPrefix = computed(() => {
+    const c = (head.city || '').trim();
+    if (c) return `${c}, `;
+    const fp = (head.footer_place_date || '').trim();
+    if (fp.includes(',')) {
+        const before = fp.split(',')[0].trim();
+        if (before && !before.includes('{{')) return `${before}, `;
+    }
+    return '';
+});
 
 const templates = ref([]);
 const tplEditorRef = ref(null);
@@ -483,8 +613,28 @@ const tplForm = reactive({
     is_active: true,
 });
 
-const placeholders = ['{{nomor_surat}}', '{{tanggal}}', '{{penerima}}', '{{perihal}}', '{{isi_surat}}'];
+const placeholders = [
+    '{{nomor_surat}}',
+    '{{lampiran}}',
+    '{{kota_tanggal_kanan}}',
+    '{{tanggal}}',
+    '{{tanggal_hijriah}}',
+    '{{penerima_blok}}',
+    '{{perihal}}',
+    '{{isi_surat}}',
+];
 const formatPlaceDate = (val) => (val || '').replace('{{tanggal}}', '05 Desember 2026');
+
+const formalTopHeader =
+    '<table style="width:100%;border-collapse:collapse;margin-bottom:14px;"><tr>' +
+    '<td style="width:58%;vertical-align:top;padding:0;"><table style="border-collapse:collapse;width:100%;">' +
+    '<tr><td style="width:74px;padding:1px 0;">Nomor</td><td style="width:12px;padding:1px 0;">:</td><td style="padding:1px 0;">{{nomor_surat}}</td></tr>' +
+    '<tr><td style="padding:1px 0;">Lampiran</td><td style="padding:1px 0;">:</td><td style="padding:1px 0;">{{lampiran}}</td></tr>' +
+    '<tr><td style="padding:1px 0;">Hal</td><td style="padding:1px 0;">:</td><td style="padding:1px 0;"><strong>{{perihal}}</strong></td></tr>' +
+    '</table></td>' +
+    '<td style="width:42%;vertical-align:top;text-align:right;padding:0;">{{kota_tanggal_kanan}}</td>' +
+    '</tr></table>' +
+    '<p style="margin:10px 0 14px 0;">Ykh.<br>{{penerima_blok}}<br>Di &ndash;<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Tempat</p>';
 
 const loadAll = async () => {
     const [hRes, tRes] = await Promise.all([
@@ -510,24 +660,45 @@ const clearLogo = () => {
     removeLogoFlag.value = true;
 };
 
+const onBannerFile = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    bannerFile.value = file;
+    removeBannerFlag.value = false;
+    bannerPreview.value = URL.createObjectURL(file);
+};
+
+const clearBanner = () => {
+    bannerFile.value = null;
+    bannerPreview.value = null;
+    head.banner_url = null;
+    removeBannerFlag.value = true;
+};
+
 const saveLetterhead = async () => {
     savingHead.value = true;
     try {
         const fd = new FormData();
-        ['org_parent', 'org_name', 'address_line', 'contact_line', 'border_style', 'footer_align', 'footer_place_date', 'footer_title', 'footer_signer_role', 'footer_signer_name', 'footer_left_title', 'footer_left_role', 'footer_left_name', 'footer_note', 'qr_position'].forEach((k) => {
+        ['header_mode', 'banner_bottom_border', 'org_parent', 'org_name', 'address_line', 'contact_line', 'city', 'border_style', 'footer_align', 'footer_place_date', 'footer_title', 'footer_signer_role', 'footer_signer_name', 'footer_left_title', 'footer_left_role', 'footer_left_name', 'footer_note', 'qr_position'].forEach((k) => {
             fd.append(k, head[k] || '');
         });
         fd.append('show_header', head.show_header ? '1' : '0');
         fd.append('show_logo', head.show_logo ? '1' : '0');
+        fd.append('show_hijri_date', head.show_hijri_date ? '1' : '0');
         fd.append('show_footer', head.show_footer ? '1' : '0');
         if (removeLogoFlag.value) fd.append('remove_logo', '1');
         if (logoFile.value) fd.append('logo', logoFile.value);
+        if (removeBannerFlag.value) fd.append('remove_banner', '1');
+        if (bannerFile.value) fd.append('banner', bannerFile.value);
 
         const { data } = await api.post('/letterhead', fd);
         Object.assign(head, data.data);
         logoFile.value = null;
         logoPreview.value = null;
         removeLogoFlag.value = false;
+        bannerFile.value = null;
+        bannerPreview.value = null;
+        removeBannerFlag.value = false;
         headNotice.value = 'Desain Kop & Footer disimpan!';
         setTimeout(() => (headNotice.value = ''), 3000);
     } catch (e) {
@@ -560,7 +731,7 @@ const openTemplateModal = (tpl = null) => {
             header_html: '',
             show_header: true,
             use_global_header: true,
-            body_template: '<p>Nomor : {{nomor_surat}}<br>Tanggal : {{tanggal}}<br>Perihal : <strong>{{perihal}}</strong></p><p>Kepada Yth.<br><strong>{{penerima}}</strong><br>di Tempat</p><p>Dengan hormat,</p><p>{{isi_surat}}</p><p>Demikian kami sampaikan, atas perhatiannya kami ucapkan terima kasih.</p>',
+            body_template: formalTopHeader + '<p>Dengan hormat,</p><p>{{isi_surat}}</p><p>Demikian kami sampaikan, atas perhatiannya kami ucapkan terima kasih.</p>',
             footer_html: '',
             show_footer: true,
             use_global_footer: true,
@@ -572,9 +743,17 @@ const openTemplateModal = (tpl = null) => {
 
 const applyPreset = (type) => {
     if (type === 'resmi') {
-        tplForm.body_template = '<p>Nomor : {{nomor_surat}}<br>Tanggal : {{tanggal}}<br>Perihal : <strong>{{perihal}}</strong></p><p>Kepada Yth.<br><strong>{{penerima}}</strong><br>di Tempat</p><p>Dengan hormat,</p><p>{{isi_surat}}</p><p>Demikian surat ini kami sampaikan, atas perhatian dan kerja samanya diucapkan terima kasih.</p>';
+        tplForm.body_template = formalTopHeader + '<p>Dengan hormat,</p><p>{{isi_surat}}</p><p>Demikian surat ini kami sampaikan, atas perhatian dan kerja samanya diucapkan terima kasih.</p>';
+    } else if (type === 'islami') {
+        tplForm.body_template =
+            formalTopHeader +
+            '<p><em>Assalamu`alaikum warahmatullahi wabarakatuh.</em></p>' +
+            '<p>Segala puji bagi Allah <em>subhanahu wa ta\'ala</em>, Tuhan Yang Maha Menguasai bumi beserta isinya. Semoga kita senantiasa berada dalam bimbingan dan lindungan-Nya. <em>Aamiin.</em> Sholawat dan salam senantiasa tercurah kepada junjungan kita Nabi Muhammad <em>sallallahu alaihi wasallam</em>.</p>' +
+            '<p>{{isi_surat}}</p>' +
+            '<p>Demikian surat ini kami sampaikan. Atas perhatian dan kerja samanya kami ucapkan terima kasih.</p>' +
+            '<p><em>Wassalamu`alaikum warahmatullahi wabarakatuh.</em></p>';
     } else if (type === 'balasan') {
-        tplForm.body_template = '<p>Nomor : {{nomor_surat}}<br>Tanggal : {{tanggal}}<br>Perihal : <strong>{{perihal}}</strong></p><p>Kepada Yth.<br><strong>{{penerima}}</strong><br>di Tempat</p><p>Dengan hormat,</p><p>{{isi_surat}}</p><p>Demikian surat balasan ini kami sampaikan sebagai tindak lanjut. Terima kasih.</p>';
+        tplForm.body_template = formalTopHeader + '<p>Dengan hormat,</p><p>{{isi_surat}}</p><p>Demikian surat balasan ini kami sampaikan sebagai tindak lanjut. Terima kasih.</p>';
     } else if (type === 'sk') {
         tplForm.body_template = '<div style="text-align:center;margin-bottom:14px;"><div style="font-size:14px;font-weight:bold;text-decoration:underline;letter-spacing:2px;">SURAT KEPUTUSAN</div><div>Nomor: {{nomor_surat}}</div><p style="margin-top:10px;"><strong>Tentang :</strong><br>{{perihal}}</p></div><div>{{isi_surat}}</div>';
     }

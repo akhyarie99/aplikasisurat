@@ -83,6 +83,7 @@ class OutgoingLetterController extends Controller
             'body_content' => ['nullable', 'string'],
             'body_is_html' => ['nullable', 'boolean'],
             'template_id' => ['nullable', 'exists:letter_templates,id'],
+            'attachment_note' => ['nullable', 'string', 'max:150'],
             'letter_date' => ['nullable', 'date'],
             'classification_code' => ['nullable', 'string', 'max:50'],
             'priority' => ['required', Rule::in(Correspondence::PRIORITIES)],
@@ -139,6 +140,7 @@ class OutgoingLetterController extends Controller
                         'show_header' => $request->has('show_header') ? $request->boolean('show_header') : null,
                         'show_footer' => $request->has('show_footer') ? $request->boolean('show_footer') : null,
                         'content_is_html' => $request->boolean('body_is_html'),
+                        'lampiran' => $data['attachment_note'] ?? '-',
                     ]
                 );
                 $letter->update(['body_html' => $renderedHtml]);
@@ -222,6 +224,7 @@ class OutgoingLetterController extends Controller
             'body_content' => ['nullable', 'string'],
             'body_is_html' => ['nullable', 'boolean'],
             'template_id' => ['nullable', 'exists:letter_templates,id'],
+            'attachment_note' => ['nullable', 'string', 'max:150'],
             'letter_date' => ['nullable', 'date'],
             'classification_code' => ['nullable', 'string', 'max:50'],
             'priority' => ['sometimes', 'required', Rule::in(Correspondence::PRIORITIES)],
@@ -290,6 +293,7 @@ class OutgoingLetterController extends Controller
                         'content_is_html' => $request->has('body_is_html')
                             ? $request->boolean('body_is_html')
                             : str_contains((string) $rawContent, '<'),
+                        'lampiran' => $request->input('attachment_note', '-'),
                     ]
                 );
                 $correspondence->update(['body_html' => $renderedHtml]);

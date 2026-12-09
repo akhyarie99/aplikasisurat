@@ -476,4 +476,70 @@ class Stage6OutgoingAnalyticsTest extends TestCase
         $this->actingAs($superAdmin)->deleteJson("/api/archive/{$letter->id}")->assertOk();
         $this->assertDatabaseMissing('correspondences', ['id' => $letter->id]);
     }
+
+    public function test_uploaded_banner_letterhead_and_top_right_date_recipient_format(): void
+    {
+        Storage::fake('local');
+        Storage::fake('private');
+        $this->seed(DatabaseSeeder::class);
+
+        $tu = User::where('email', 'tu@surat.local')->first();
+        $banner = \Illuminate\Http\UploadedFile::fake()->image('kop-alazhar.png', 1200, 260);
+
+        $res = $this->actingAs($tu)->post('/api/letterhead', [
+            'show_header' => 1,
+            'header_mode' => 'image',
+            'banner_bottom_border' => 'none',
+            'city' => 'Cilacap',
+            'show_hijri_date' => 1,
+            'banner' => $banner,
+        ]);
+
+        $res->assertOk()
+            ->assertJsonPath('data.header_mode', 'image')
+            ->assertJsonPath('data.city', 'Cilacap')
+            ->assertJsonPath('data.show_hijri_date', true);
+        $this->assertNotNull($res->json('data.banner_url'));
+
+        $contact = Contact::create([
+            'name' => 'Hj. Sri Hartanti Sachroni, S.S.',
+            'organization' => 'Ketua Yayasan Sigma Mutiara Bunda',
+            'type' => Contact::TYPE_PARTNER,
+        ]);
+
+        $tpl = LetterTemplate::where('code', 'SURAT_RESMI_ISLAMI')->first();
+        $this->assertNotNull($tpl);
+
+        $draft = $this->actingAs($tu)->postJson('/api/outgoing', [
+            'subject' => 'Jawaban Surat Permohonan Kunjungan',
+            'priority' => 'biasa',
+            'template_id' => $tpl->id,
+            'contact_id' => $contact->id,
+            'letter_date' => '2026-11-23',
+            'attachment_note' => '1 Berkas',
+            'body_content' => '<p>Berdasarkan surat permohonan kunjungan tersebut, bersama ini kami menyetujui kegiatan dimaksud.</p>',
+            'body_is_html' => true,
+            'show_header' => true,
+            'show_footer' => true,
+        ])->assertCreated();
+
+        $html = (string) $draft->json('data.body_html');
+        $this->assertStringContainsString('data:image/png;base64,', $html);
+        $this->assertStringContainsString('width:100%;height:auto', $html);
+        $this->assertStringContainsString('text-align:right;padding:0;">Cilacap, 13 Jumadil Akhir 1448 H<br>23 November 2026 M', $html);
+        $this->assertStringContainsString('1 Berkas', $html);
+        $this->assertStringContainsString('Ykh.', $html);
+        $this->assertStringContainsString('Hj. Sri Hartanti Sachroni, S.S.', $html);
+        $this->assertStringContainsString('Ketua Yayasan Sigma Mutiara Bunda', $html);
+        $this->assertStringContainsString('Assalamu`alaikum warahmatullahi wabarakatuh.', $html);
+
+        // Remove banner and restore builder mode cleanly
+        $this->actingAs($tu)->post('/api/letterhead', [
+            'header_mode' => 'builder',
+            'org_name' => 'YAPIS IBNU SINA CILACAP',
+            'remove_banner' => 1,
+        ])->assertOk()
+            ->assertJsonPath('data.header_mode', 'builder')
+            ->assertJsonPath('data.banner_url', null);
+    }
 }

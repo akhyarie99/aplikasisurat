@@ -90,9 +90,15 @@ class MasterConfigController extends Controller
         $logoUrl = ! empty($cfg['logo_filename'])
             ? url('/branding/logo/' . basename($cfg['logo_filename']))
             : null;
+        $bannerUrl = ! empty($cfg['banner_filename'])
+            ? url('/branding/logo/' . basename($cfg['banner_filename']))
+            : null;
 
         return response()->json([
-            'data' => array_merge($cfg, ['logo_url' => $logoUrl]),
+            'data' => array_merge($cfg, [
+                'logo_url' => $logoUrl,
+                'banner_url' => $bannerUrl,
+            ]),
         ]);
     }
 
@@ -100,11 +106,17 @@ class MasterConfigController extends Controller
     {
         $data = $request->validate([
             'show_header' => ['nullable', 'boolean'],
+            'header_mode' => ['nullable', 'in:builder,image'],
+            'banner' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp', 'max:4096'],
+            'remove_banner' => ['nullable', 'boolean'],
+            'banner_bottom_border' => ['nullable', 'in:none,solid,double'],
             'show_logo' => ['nullable', 'boolean'],
             'org_parent' => ['nullable', 'string', 'max:255'],
-            'org_name' => ['required', 'string', 'max:255'],
+            'org_name' => ['nullable', 'string', 'max:255'],
             'address_line' => ['nullable', 'string', 'max:255'],
             'contact_line' => ['nullable', 'string', 'max:255'],
+            'city' => ['nullable', 'string', 'max:100'],
+            'show_hijri_date' => ['nullable', 'boolean'],
             'border_style' => ['nullable', 'in:double,solid,none'],
             'show_footer' => ['nullable', 'boolean'],
             'footer_align' => ['nullable', 'in:right,left,center,two_column'],
@@ -122,7 +134,16 @@ class MasterConfigController extends Controller
         ]);
 
         $current = $pdf->getLetterheadConfig();
+        $headerMode = (string) ($data['header_mode'] ?? ($current['header_mode'] ?? 'builder'));
+        if ($headerMode === 'builder' && trim((string) ($data['org_name'] ?? '')) === '' && ! $request->hasFile('banner')) {
+            return response()->json([
+                'message' => 'Nama Instansi / Sekolah wajib diisi pada mode Susun Kop.',
+                'errors' => ['org_name' => ['Nama Instansi wajib diisi.']],
+            ], 422);
+        }
+
         $logoFilename = $current['logo_filename'] ?? null;
+        $bannerFilename = $current['banner_filename'] ?? null;
 
         if ($request->boolean('remove_logo')) {
             $brandLogo = SystemSetting::getValue('org_logo_filename');
@@ -142,14 +163,35 @@ class MasterConfigController extends Controller
             $request->file('logo')->storeAs('branding', $logoFilename, 'local');
         }
 
+        if ($request->boolean('remove_banner')) {
+            if ($bannerFilename && Storage::disk('local')->exists('branding/' . $bannerFilename)) {
+                Storage::disk('local')->delete('branding/' . $bannerFilename);
+            }
+            $bannerFilename = null;
+        }
+
+        if ($request->hasFile('banner')) {
+            if ($bannerFilename && Storage::disk('local')->exists('branding/' . $bannerFilename)) {
+                Storage::disk('local')->delete('branding/' . $bannerFilename);
+            }
+            $ext = $request->file('banner')->getClientOriginalExtension() ?: 'png';
+            $bannerFilename = 'kop-banner-' . Str::random(10) . '.' . $ext;
+            $request->file('banner')->storeAs('branding', $bannerFilename, 'local');
+        }
+
         $updated = [
             'show_header' => $request->has('show_header') ? filter_var($request->input('show_header'), FILTER_VALIDATE_BOOL) : ($current['show_header'] ?? true),
+            'header_mode' => $headerMode,
+            'banner_filename' => $bannerFilename,
+            'banner_bottom_border' => (string) ($data['banner_bottom_border'] ?? ($current['banner_bottom_border'] ?? 'none')),
             'show_logo' => $request->has('show_logo') ? filter_var($request->input('show_logo'), FILTER_VALIDATE_BOOL) : ($current['show_logo'] ?? true),
             'logo_filename' => $logoFilename,
             'org_parent' => (string) ($data['org_parent'] ?? ''),
-            'org_name' => (string) $data['org_name'],
+            'org_name' => (string) (($data['org_name'] ?? '') !== '' ? $data['org_name'] : ($current['org_name'] ?? '')),
             'address_line' => (string) ($data['address_line'] ?? ''),
             'contact_line' => (string) ($data['contact_line'] ?? ''),
+            'city' => (string) ($data['city'] ?? ($current['city'] ?? '')),
+            'show_hijri_date' => $request->has('show_hijri_date') ? filter_var($request->input('show_hijri_date'), FILTER_VALIDATE_BOOL) : ($current['show_hijri_date'] ?? false),
             'border_style' => (string) ($data['border_style'] ?? 'double'),
             'show_footer' => $request->has('show_footer') ? filter_var($request->input('show_footer'), FILTER_VALIDATE_BOOL) : ($current['show_footer'] ?? true),
             'footer_align' => (string) ($data['footer_align'] ?? 'right'),
@@ -165,7 +207,7 @@ class MasterConfigController extends Controller
         ];
 
         $setting = SystemSetting::setValue('letterhead_config', $updated, 'branding');
-        AuditService::log('letterhead.updated', $setting, null, ['org_name' => $updated['org_name']]);
+        AuditService::log('letterhead.updated', $setting, null, ['org_name' => $updated['org_name'], 'header_mode' => $updated['header_mode']]);
 
         return $this->letterhead($pdf);
     }

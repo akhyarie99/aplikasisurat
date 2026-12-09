@@ -278,6 +278,17 @@
                         </select>
                     </div>
 
+                    <div v-if="mode === 'template'" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Tanggal Surat</label>
+                            <input v-model="form.letter_date" type="date" class="w-full px-3 py-2 border rounded-xl" />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Lampiran</label>
+                            <input v-model="form.attachment_note" class="w-full px-3 py-2 border rounded-xl" placeholder="Contoh: 1 Berkas (kosongkan untuk '-')" />
+                        </div>
+                    </div>
+
                     <div>
                         <label class="block text-xs font-medium text-slate-600 mb-1">Perihal *</label>
                         <input v-model="form.subject" class="w-full px-3 py-2 border rounded-xl" placeholder="Balasan Undangan / Surat Tugas..." />
@@ -361,18 +372,29 @@
 
                         <!-- Live Mini Preview (XSS-safe reactive) -->
                         <div v-if="showDraftPreview && letterheadCfg" class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-[11px] space-y-3">
-                            <div v-if="form.show_header" class="border-b-2 border-slate-800 pb-2 flex items-center gap-3">
-                                <img v-if="letterheadCfg.show_logo && letterheadCfg.logo_url" :src="letterheadCfg.logo_url" class="w-10 h-10 object-contain" alt="Kop" />
-                                <div class="flex-1 text-center">
-                                    <div v-if="letterheadCfg.org_parent" class="font-bold uppercase text-[10px]">{{ letterheadCfg.org_parent }}</div>
-                                    <div class="font-extrabold uppercase text-xs">{{ letterheadCfg.org_name }}</div>
-                                    <div v-if="letterheadCfg.address_line" class="text-[9px] text-slate-600">{{ letterheadCfg.address_line }}</div>
+                            <template v-if="form.show_header">
+                                <div v-if="letterheadCfg.header_mode === 'image' && letterheadCfg.banner_url" class="pb-1">
+                                    <img :src="letterheadCfg.banner_url" class="w-full h-auto block" alt="Kop Surat" />
                                 </div>
-                            </div>
-                            <div class="space-y-1">
-                                <div><strong>Nomor:</strong> {{ form.letter_number || '[Otomatis saat disetujui]' }}</div>
-                                <div><strong>Perihal:</strong> {{ form.subject || '-' }}</div>
-                                <div><strong>Kepada Yth.</strong> {{ selectedContactLabel }}</div>
+                                <div v-else class="border-b-2 border-slate-800 pb-2 flex items-center gap-3">
+                                    <img v-if="letterheadCfg.show_logo && letterheadCfg.logo_url" :src="letterheadCfg.logo_url" class="w-10 h-10 object-contain" alt="Kop" />
+                                    <div class="flex-1 text-center">
+                                        <div v-if="letterheadCfg.org_parent" class="font-bold uppercase text-[10px]">{{ letterheadCfg.org_parent }}</div>
+                                        <div class="font-extrabold uppercase text-xs">{{ letterheadCfg.org_name }}</div>
+                                        <div v-if="letterheadCfg.address_line" class="text-[9px] text-slate-600">{{ letterheadCfg.address_line }}</div>
+                                    </div>
+                                </div>
+                            </template>
+                            <div class="space-y-1.5">
+                                <div class="flex justify-between items-start gap-3">
+                                    <div>
+                                        <div><strong>Nomor:</strong> {{ form.letter_number || '[Otomatis saat disetujui]' }}</div>
+                                        <div><strong>Lampiran:</strong> {{ form.attachment_note || '-' }}</div>
+                                        <div><strong>Hal:</strong> {{ form.subject || '-' }}</div>
+                                    </div>
+                                    <div class="text-right shrink-0 text-slate-700">{{ previewTopDate }}</div>
+                                </div>
+                                <div>Yth. <strong>{{ selectedContactLabel }}</strong></div>
                                 <p class="pt-1 text-slate-600 italic">[Naskah isi diformat sesuai editor visual Word di atas]</p>
                             </div>
                             <div
@@ -453,11 +475,15 @@ const showScanner = ref(false);
 const saving = ref(false);
 const mode = ref('upload');
 
+const todayIso = () => new Date().toISOString().slice(0, 10);
+
 const form = reactive({
     template_id: null,
     contact_id: null,
     parent_letter_id: null,
     letter_number: '',
+    letter_date: todayIso(),
+    attachment_note: '',
     priority: 'biasa',
     subject: '',
     summary: '',
@@ -465,6 +491,15 @@ const form = reactive({
     show_header: true,
     show_footer: true,
     file: null,
+});
+
+const previewTopDate = computed(() => {
+    const dt = form.letter_date ? new Date(`${form.letter_date}T00:00:00`) : new Date();
+    const formatted = Number.isNaN(dt.getTime())
+        ? ''
+        : dt.toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+    const city = (letterheadCfg.value?.city || '').trim();
+    return city ? `${city}, ${formatted}` : formatted;
 });
 
 const selectedContactLabel = computed(() => {
@@ -538,6 +573,8 @@ const openModal = async (replyToId = null) => {
     form.template_id = (replyToId ? replyTpl?.id : defaultTpl?.id) || null;
     form.parent_letter_id = replyToId ? Number(replyToId) : null;
     form.letter_number = '';
+    form.letter_date = todayIso();
+    form.attachment_note = '';
     form.subject = '';
     form.summary = '';
     form.body_content = '';
@@ -583,6 +620,8 @@ const openEditModal = async (item) => {
         form.contact_id = letter.contact_id || null;
         form.parent_letter_id = letter.parent_letter_id || null;
         form.letter_number = letter.letter_number || '';
+        form.letter_date = letter.letter_date ? String(letter.letter_date).slice(0, 10) : todayIso();
+        form.attachment_note = '';
         form.priority = letter.priority || 'biasa';
         form.subject = letter.subject || '';
         form.summary = letter.summary || '';
@@ -631,6 +670,8 @@ const save = async (submitForApproval) => {
         if (form.contact_id) fd.append('contact_id', form.contact_id);
         if (form.parent_letter_id) fd.append('parent_letter_id', form.parent_letter_id);
         if (form.letter_number) fd.append('letter_number', form.letter_number);
+        if (form.letter_date) fd.append('letter_date', form.letter_date);
+        if (form.attachment_note) fd.append('attachment_note', form.attachment_note);
         if (form.summary) fd.append('summary', form.summary);
         if (mode.value === 'template') {
             if (form.template_id) fd.append('template_id', form.template_id);
