@@ -636,4 +636,55 @@ class Stage6OutgoingAnalyticsTest extends TestCase
         $this->actingAs($tu)->getJson('/api/agenda-numbers/status')
             ->assertJsonPath('data.outgoing.last_number', 5);
     }
+
+    public function test_outgoing_optional_wa_notification_skip_toggle(): void
+    {
+        Storage::fake('private');
+        Mail::fake();
+        $this->seed(DatabaseSeeder::class);
+        SystemSetting::setValue('wa_crm_api_key', 'wacrm_test_key', 'wa');
+
+        $tu = User::where('email', 'tu@surat.local')->first();
+        $pimpinan = User::where('email', 'pimpinan@surat.local')->first();
+        $contact = Contact::first();
+        $tpl = LetterTemplate::where('code', 'SURAT_RESMI')->first();
+
+        Http::fake([
+            'https://crm.waresponder.com/api/v1/messages/send' => Http::response(['data' => ['id' => 'wa_skip_test']], 200),
+        ]);
+
+        // Create & submit outgoing letter with send_wa_notification = false
+        $res = $this->actingAs($tu)->postJson('/api/outgoing', [
+            'subject' => 'Surat Biasa Tanpa Notif WA',
+            'priority' => 'biasa',
+            'template_id' => $tpl->id,
+            'contact_id' => $contact->id,
+            'body_content' => '<p>Surat biasa tanpa notifikasi WA.</p>',
+            'body_is_html' => true,
+            'send_wa_notification' => false,
+            'approval_steps' => [
+                ['step_name' => 'Paraf Tata Usaha', 'approver_id' => $tu->id],
+                ['step_name' => 'Tanda Tangan Pimpinan', 'approver_id' => $pimpinan->id],
+            ],
+            'submit_for_approval' => true,
+        ])->assertOk()
+            ->assertJsonPath('data.send_wa_notification', false);
+
+        $outId = $res->json('data.id');
+
+        // Zero WA calls during submit & approval steps & external send when send_wa_notification is false
+        Http::assertNothingSent();
+
+        $this->actingAs($tu)->postJson("/api/outgoing/{$outId}/approve")->assertOk();
+        Http::assertNothingSent();
+
+        $this->actingAs($pimpinan)->postJson("/api/outgoing/{$outId}/approve")->assertOk();
+        $this->actingAs($tu)->postJson("/api/outgoing/{$outId}/send-external")->assertOk();
+        Http::assertNothingSent();
+
+        // Deleting cleans up skip list cleanly
+        $admin = User::where('email', 'admin@surat.local')->first();
+        $this->actingAs($admin)->deleteJson("/api/outgoing/{$outId}")->assertOk();
+        $this->assertNotContains($outId, SystemSetting::getValue('outgoing_skip_wa_ids', []));
+    }
 }

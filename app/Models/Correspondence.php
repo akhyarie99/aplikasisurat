@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Cache;
 
 class Correspondence extends Model
 {
@@ -77,6 +78,10 @@ class Correspondence extends Model
         'created_by',
     ];
 
+    protected $appends = [
+        'send_wa_notification',
+    ];
+
     protected function casts(): array
     {
         return [
@@ -97,6 +102,41 @@ class Correspondence extends Model
     public function isConfidential(): bool
     {
         return $this->priority === self::PRIORITY_RAHASIA;
+    }
+
+    public function getSendWaNotificationAttribute(): bool
+    {
+        if (! $this->id) {
+            return true;
+        }
+
+        $skipped = Cache::rememberForever('outgoing_skip_wa_ids', function () {
+            $raw = SystemSetting::getValue('outgoing_skip_wa_ids', []);
+
+            return is_array($raw) ? array_values(array_unique(array_map('intval', $raw))) : [];
+        });
+
+        return ! in_array((int) $this->id, $skipped, true);
+    }
+
+    public function setWaNotificationEnabled(bool $enabled): void
+    {
+        if (! $this->id) {
+            return;
+        }
+
+        $raw = SystemSetting::getValue('outgoing_skip_wa_ids', []);
+        $skipped = is_array($raw) ? array_values(array_unique(array_map('intval', $raw))) : [];
+        $id = (int) $this->id;
+
+        if ($enabled) {
+            $skipped = array_values(array_filter($skipped, fn (int $item) => $item !== $id));
+        } elseif (! in_array($id, $skipped, true)) {
+            $skipped[] = $id;
+        }
+
+        SystemSetting::setValue('outgoing_skip_wa_ids', $skipped, 'notification');
+        Cache::forget('outgoing_skip_wa_ids');
     }
 
     public function contact(): BelongsTo

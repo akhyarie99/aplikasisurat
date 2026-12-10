@@ -128,6 +128,34 @@
                     </div>
                     <p v-if="form.file" class="text-xs text-emerald-700 font-medium">File: {{ form.file.name }}</p>
                 </div>
+
+                <div v-if="selectedType !== 'incoming_scan'" class="flex flex-wrap items-center gap-1.5 pt-1">
+                    <span class="text-xs font-medium text-slate-600 mr-1">Notif WA:</span>
+                    <button
+                        type="button"
+                        @click="form.send_wa_notification = true"
+                        :class="[
+                            'px-3 py-1.5 rounded-xl text-xs font-semibold border transition',
+                            form.send_wa_notification
+                                ? 'bg-emerald-50 border-emerald-400 text-emerald-800'
+                                : 'bg-white border-slate-200 text-slate-500',
+                        ]"
+                    >
+                        🔔 Kirim Notif WA
+                    </button>
+                    <button
+                        type="button"
+                        @click="form.send_wa_notification = false"
+                        :class="[
+                            'px-3 py-1.5 rounded-xl text-xs font-semibold border transition',
+                            !form.send_wa_notification
+                                ? 'bg-slate-800 border-slate-800 text-white'
+                                : 'bg-white border-slate-200 text-slate-500',
+                        ]"
+                    >
+                        🔕 Tidak Kirim WA
+                    </button>
+                </div>
             </div>
 
             <div class="flex gap-2 pt-2">
@@ -218,6 +246,7 @@ const form = reactive({
     priority: 'biasa',
     contact_id: null,
     content: '',
+    send_wa_notification: true,
     file: null,
 });
 
@@ -260,6 +289,7 @@ const submitLetter = async (submitNow) => {
                 if (tpl?.id) fd.append('template_id', tpl.id);
                 fd.append('body_content', form.content || form.subject);
             }
+            fd.append('send_wa_notification', form.send_wa_notification ? '1' : '0');
             fd.append('submit_for_approval', submitNow ? '1' : '0');
 
             await api.post('/outgoing', fd);

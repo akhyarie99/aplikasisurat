@@ -136,6 +136,12 @@
                             </td>
                             <td class="py-3 px-3">
                                 <span class="px-2 py-0.5 rounded-full text-xs font-semibold uppercase bg-sky-50 text-sky-700">{{ item.status }}</span>
+                                <span
+                                    v-if="item.send_wa_notification === false"
+                                    class="ml-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-500"
+                                >
+                                    Tanpa WA
+                                </span>
                             </td>
                             <td class="py-3 px-3 text-right space-x-2 whitespace-nowrap">
                                 <button v-if="item.file_path" @click="previewPdf(item.id)" class="text-xs text-slate-700 font-medium hover:underline">PDF</button>
@@ -441,19 +447,48 @@
                     </div>
                 </div>
 
-                <div class="flex justify-end gap-2 pt-2">
-                    <button @click="showModal = false" class="px-4 py-2 text-xs text-slate-600">Batal</button>
-                    <button @click="save(false)" :disabled="saving" class="px-4 py-2 text-xs font-semibold bg-slate-800 text-white rounded-xl">
-                        {{ editingId ? 'Simpan Perubahan' : 'Simpan Draf' }}
-                    </button>
-                    <button
-                        v-if="!editingId || ['draft', 'rejected'].includes(editingStatus)"
-                        @click="save(true)"
-                        :disabled="saving"
-                        class="px-4 py-2 text-xs font-semibold bg-sky-500 text-white rounded-xl"
-                    >
-                        {{ editingId ? 'Simpan & Ajukan Ulang Approval' : 'Simpan & Ajukan Approval' }}
-                    </button>
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-3 border-t border-slate-100">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="text-xs font-medium text-slate-600 mr-1">Notif WA:</span>
+                        <button
+                            type="button"
+                            @click="form.send_wa_notification = true"
+                            :class="[
+                                'px-3 py-1.5 rounded-xl text-xs font-semibold border transition',
+                                form.send_wa_notification
+                                    ? 'bg-emerald-50 border-emerald-400 text-emerald-800 shadow-sm'
+                                    : 'bg-white border-slate-200 text-slate-500 hover:text-slate-700',
+                            ]"
+                        >
+                            🔔 Kirim Notif WA
+                        </button>
+                        <button
+                            type="button"
+                            @click="form.send_wa_notification = false"
+                            :class="[
+                                'px-3 py-1.5 rounded-xl text-xs font-semibold border transition',
+                                !form.send_wa_notification
+                                    ? 'bg-slate-800 border-slate-800 text-white shadow-sm'
+                                    : 'bg-white border-slate-200 text-slate-500 hover:text-slate-700',
+                            ]"
+                        >
+                            🔕 Tidak Kirim WA
+                        </button>
+                    </div>
+                    <div class="flex justify-end gap-2">
+                        <button @click="showModal = false" class="px-4 py-2 text-xs text-slate-600">Batal</button>
+                        <button @click="save(false)" :disabled="saving" class="px-4 py-2 text-xs font-semibold bg-slate-800 text-white rounded-xl">
+                            {{ editingId ? 'Simpan Perubahan' : 'Simpan Draf' }}
+                        </button>
+                        <button
+                            v-if="!editingId || ['draft', 'rejected'].includes(editingStatus)"
+                            @click="save(true)"
+                            :disabled="saving"
+                            class="px-4 py-2 text-xs font-semibold bg-sky-500 text-white rounded-xl"
+                        >
+                            {{ editingId ? 'Simpan & Ajukan Ulang Approval' : 'Simpan & Ajukan Approval' }}
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -507,6 +542,7 @@ const form = reactive({
     body_content: '',
     show_header: true,
     show_footer: true,
+    send_wa_notification: true,
     file: null,
 });
 
@@ -598,6 +634,7 @@ const openModal = async (replyToId = null) => {
     form.summary = '';
     form.body_content = '';
     form.contact_id = null;
+    form.send_wa_notification = true;
     form.file = null;
     showDraftPreview.value = false;
 
@@ -651,6 +688,7 @@ const openEditModal = async (item) => {
         form.show_footer = letter.show_footer !== null && letter.show_footer !== undefined
             ? Boolean(letter.show_footer)
             : Boolean(letterheadCfg.value?.show_footer ?? true);
+        form.send_wa_notification = letter.send_wa_notification !== undefined ? Boolean(letter.send_wa_notification) : true;
         form.file = null;
         showDraftPreview.value = false;
         showModal.value = true;
@@ -705,6 +743,7 @@ const save = async (submitForApproval) => {
         } else if (form.file) {
             fd.append('file', form.file);
         }
+        fd.append('send_wa_notification', form.send_wa_notification ? '1' : '0');
         fd.append('submit_for_approval', submitForApproval ? '1' : '0');
 
         if (editingId.value) {

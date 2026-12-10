@@ -95,6 +95,7 @@ class OutgoingLetterController extends Controller
             'submit_for_approval' => ['boolean'],
             'show_header' => ['nullable', 'boolean'],
             'show_footer' => ['nullable', 'boolean'],
+            'send_wa_notification' => ['nullable', 'boolean'],
             'file' => ['nullable', 'file', 'mimes:pdf,doc,docx,jpg,jpeg,png', 'max:15360'],
         ]);
 
@@ -137,6 +138,11 @@ class OutgoingLetterController extends Controller
                 'file_path' => $uploadedPath,
                 'created_by' => $request->user()->id,
             ]);
+
+            $sendWa = $request->has('send_wa_notification')
+                ? $request->boolean('send_wa_notification')
+                : true;
+            $letter->setWaNotificationEnabled($sendWa);
 
             if (! $uploadedPath) {
                 $letter->load('contact', 'template');
@@ -241,6 +247,7 @@ class OutgoingLetterController extends Controller
             'submit_for_approval' => ['boolean'],
             'show_header' => ['nullable', 'boolean'],
             'show_footer' => ['nullable', 'boolean'],
+            'send_wa_notification' => ['nullable', 'boolean'],
             'file' => ['nullable', 'file', 'mimes:pdf,doc,docx,jpg,jpeg,png', 'max:15360'],
         ]);
 
@@ -290,6 +297,10 @@ class OutgoingLetterController extends Controller
                 'parent_letter_id' => array_key_exists('parent_letter_id', $data) ? $data['parent_letter_id'] : $correspondence->parent_letter_id,
                 'file_path' => $uploadedPath,
             ]);
+
+            if ($request->has('send_wa_notification')) {
+                $correspondence->setWaNotificationEnabled($request->boolean('send_wa_notification'));
+            }
 
             if (! $hasNewUpload && ! str_contains((string) $uploadedPath, '/uploaded-')) {
                 $correspondence->load('contact', 'template');
@@ -352,6 +363,7 @@ class OutgoingLetterController extends Controller
         }
 
         AuditService::log('outgoing.deleted', $correspondence, $old, null);
+        $correspondence->setWaNotificationEnabled(true);
         $correspondence->delete();
 
         return response()->json([
@@ -556,7 +568,7 @@ class OutgoingLetterController extends Controller
         $brandName = \App\Services\NotificationService::brandName();
         $contactGreeting = trim($contact->name . ($contact->organization ? " ({$contact->organization})" : ''));
 
-        if ($contact->phone && ! $correspondence->isConfidential()) {
+        if ($contact->phone && ! $correspondence->isConfidential() && $correspondence->send_wa_notification) {
             $this->notifications->queueWa(
                 $contact->phone,
                 'outgoing.external_distribution',
@@ -706,7 +718,7 @@ class OutgoingLetterController extends Controller
             . "• *Perihal:* {$letter->subject}\n\n"
             . "*Tautan Peninjauan & Persetujuan:*\n{$magicUrl}";
 
-        if ($approver->phone) {
+        if ($approver->phone && $letter->send_wa_notification) {
             if (! $letter->isConfidential() && $letter->file_path) {
                 $this->notifications->queueWa(
                     $approver->phone,
