@@ -717,15 +717,28 @@
                 >
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <h4 class="font-semibold text-sm text-slate-900">{{ item.title }}</h4>
-                        <span v-if="agendaStatus[item.key]" :class="['px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold', item.badgeClass]">
-                            {{ agendaStatus[item.key].sequence_key }}
-                        </span>
+                        <div class="flex items-center gap-1.5">
+                            <span
+                                :class="[
+                                    'px-2 py-0.5 rounded-full text-[11px] font-semibold',
+                                    agendaEdits[item.key].mode === 'manual' ? 'bg-amber-100 text-amber-800' : 'bg-indigo-50 text-indigo-700',
+                                ]"
+                            >
+                                {{ agendaEdits[item.key].mode === 'manual' ? 'Mode Manual' : 'Mode Otomatis' }}
+                            </span>
+                            <span v-if="agendaStatus[item.key]" :class="['px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold', item.badgeClass]">
+                                {{ agendaStatus[item.key].sequence_key }}
+                            </span>
+                        </div>
                     </div>
 
                     <div v-if="agendaStatus[item.key]" class="p-3 rounded-xl bg-white border border-slate-200 text-xs space-y-1.5">
                         <div class="flex flex-wrap items-center justify-between gap-1">
                             <span class="text-slate-500">Nomor Berikutnya:</span>
-                            <span class="font-mono font-bold text-sky-700 break-all">{{ agendaStatus[item.key].next_preview }}</span>
+                            <span v-if="agendaEdits[item.key].mode === 'manual'" class="font-semibold text-amber-700">
+                                Sesuai Input User (Manual)
+                            </span>
+                            <span v-else class="font-mono font-bold text-sky-700 break-all">{{ agendaStatus[item.key].next_preview }}</span>
                         </div>
                         <div class="flex flex-wrap items-center justify-between gap-1">
                             <span class="text-slate-500">Terakhir Digunakan (#{{ agendaStatus[item.key].last_number }}):</span>
@@ -737,9 +750,41 @@
                         </div>
                     </div>
 
-                    <div class="space-y-2 text-xs">
+                    <div class="space-y-2.5 text-xs">
                         <div>
-                            <label class="block font-medium text-slate-600 mb-1">Format Penomoran</label>
+                            <label class="block font-medium text-slate-600 mb-1">Mode Penomoran</label>
+                            <div class="grid grid-cols-2 gap-1.5 p-1 bg-white rounded-xl border border-slate-200">
+                                <button
+                                    type="button"
+                                    @click="agendaEdits[item.key].mode = 'auto'"
+                                    :class="[
+                                        'py-1.5 px-2.5 rounded-lg text-[11px] font-semibold transition',
+                                        agendaEdits[item.key].mode === 'auto' ? 'bg-sky-500 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900',
+                                    ]"
+                                >
+                                    Otomatis (Counter)
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="agendaEdits[item.key].mode = 'manual'"
+                                    :class="[
+                                        'py-1.5 px-2.5 rounded-lg text-[11px] font-semibold transition',
+                                        agendaEdits[item.key].mode === 'manual' ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900',
+                                    ]"
+                                >
+                                    Manual (Input User)
+                                </button>
+                            </div>
+                            <p v-if="agendaEdits[item.key].mode === 'manual'" class="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mt-1.5">
+                                {{
+                                    item.key === 'outgoing'
+                                        ? 'Mode Manual aktif: nomor pada surat keluar mengikuti nomor yang diketik user agar cocok dengan dokumen asli offline.'
+                                        : 'Mode Manual aktif: nomor agenda surat masuk diisi manual oleh petugas saat registrasi.'
+                                }}
+                            </p>
+                        </div>
+                        <div>
+                            <label class="block font-medium text-slate-600 mb-1">Format Penomoran {{ agendaEdits[item.key].mode === 'manual' ? '(untuk Mode Otomatis)' : '' }}</label>
                             <input
                                 v-model="agendaEdits[item.key].format"
                                 class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-mono"
@@ -754,14 +799,14 @@
                                 min="0"
                                 class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-mono"
                             />
-                            <p class="text-[10px] text-slate-400 mt-0.5">Surat berikutnya akan memakai nomor urut counter + 1.</p>
+                            <p class="text-[10px] text-slate-400 mt-0.5">Surat berikutnya (pada mode Otomatis) akan memakai nomor urut counter + 1.</p>
                         </div>
                         <div class="flex items-center gap-2 pt-1">
                             <button
                                 @click="saveAgendaCounter(item.key)"
                                 class="px-3.5 py-2 bg-sky-500 hover:bg-sky-600 text-white rounded-xl text-xs font-semibold"
                             >
-                                Simpan Format &amp; Counter
+                                Simpan Pengaturan Nomor
                             </button>
                             <span v-if="agendaNotices[item.key]" class="text-emerald-700 font-semibold">{{ agendaNotices[item.key] }}</span>
                         </div>
@@ -1027,8 +1072,8 @@ const settings = reactive({
 const savedNotice = ref('');
 const agendaStatus = reactive({ incoming: null, outgoing: null });
 const agendaEdits = reactive({
-    incoming: { format: 'AG-SM/{YYYY}/{MM}/{SEQ}', last_number: 0 },
-    outgoing: { format: 'SK/{YYYY}/{MM}/{SEQ}', last_number: 0 },
+    incoming: { mode: 'auto', format: 'AG-SM/{YYYY}/{MM}/{SEQ}', last_number: 0 },
+    outgoing: { mode: 'auto', format: 'SK/{YYYY}/{MM}/{SEQ}', last_number: 0 },
 });
 const agendaNotices = reactive({ incoming: '', outgoing: '' });
 const licenseInfo = ref(null);
@@ -1119,8 +1164,10 @@ const loadAgendaStatus = async () => {
         const { data } = await api.get('/agenda-numbers/status');
         agendaStatus.incoming = data.data.incoming;
         agendaStatus.outgoing = data.data.outgoing;
+        agendaEdits.incoming.mode = data.data.incoming.mode || 'auto';
         agendaEdits.incoming.format = data.data.incoming.format;
         agendaEdits.incoming.last_number = data.data.incoming.last_number;
+        agendaEdits.outgoing.mode = data.data.outgoing.mode || 'auto';
         agendaEdits.outgoing.format = data.data.outgoing.format;
         agendaEdits.outgoing.last_number = data.data.outgoing.last_number;
     } catch {
@@ -1132,12 +1179,14 @@ const saveAgendaCounter = async (type) => {
     try {
         const payload = {
             type,
+            mode: agendaEdits[type].mode || 'auto',
             format: agendaEdits[type].format,
             last_number: Number(agendaEdits[type].last_number || 0),
         };
         const { data } = await api.post('/agenda-numbers/counter', payload);
         agendaStatus.incoming = data.data.incoming;
         agendaStatus.outgoing = data.data.outgoing;
+        agendaEdits[type].mode = data.data[type].mode || 'auto';
         agendaEdits[type].format = data.data[type].format;
         agendaEdits[type].last_number = data.data[type].last_number;
         agendaNotices[type] = 'Tersimpan!';

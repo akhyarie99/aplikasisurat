@@ -207,15 +207,26 @@
 
                 <!-- Live Last & Next Outgoing Number Reminder inside Modal -->
                 <div v-if="outgoingSequence" class="p-3 rounded-xl bg-sky-50/70 border border-sky-100 flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div>
-                        <span class="text-slate-600">No. Terakhir Terbit:</span>
-                        <span class="ml-1 font-mono font-bold text-slate-900">
-                            {{ outgoingSequence.latest_letter?.number || outgoingSequence.last_formatted || 'Belum terbit bulan ini' }}
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span
+                            :class="[
+                                'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase',
+                                isManualOutgoingMode ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800',
+                            ]"
+                        >
+                            {{ isManualOutgoingMode ? 'Mode Manual' : 'Mode Otomatis' }}
+                        </span>
+                        <span>
+                            <span class="text-slate-600">No. Terakhir:</span>
+                            <span class="ml-1 font-mono font-bold text-slate-900">
+                                {{ outgoingSequence.latest_letter?.number || outgoingSequence.last_formatted || 'Belum terbit bulan ini' }}
+                            </span>
                         </span>
                     </div>
                     <div>
-                        <span class="text-slate-600">Otomatis Berikutnya (saat Approved):</span>
-                        <span class="ml-1 font-mono font-bold text-sky-700">{{ outgoingSequence.next_preview }}</span>
+                        <span class="text-slate-600">{{ isManualOutgoingMode ? 'Penomoran:' : 'Otomatis Berikutnya (saat Approved):' }}</span>
+                        <span v-if="isManualOutgoingMode" class="ml-1 font-semibold text-amber-800">Sesuai input user (cocok arsip offline)</span>
+                        <span v-else class="ml-1 font-mono font-bold text-sky-700">{{ outgoingSequence.next_preview }}</span>
                     </div>
                 </div>
 
@@ -244,20 +255,12 @@
                 </div>
 
                 <div class="space-y-3 text-sm">
-                    <div class="grid grid-cols-2 gap-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div v-if="mode === 'template'">
                             <label class="block text-xs font-medium text-slate-600 mb-1">Template Surat</label>
                             <select v-model="form.template_id" class="w-full px-3 py-2 border rounded-xl">
                                 <option v-for="t in templates" :key="t.id" :value="t.id">{{ t.name }}</option>
                             </select>
-                        </div>
-                        <div v-else>
-                            <label class="block text-xs font-medium text-slate-600 mb-1">No. Surat (Kosongkan agar otomatis)</label>
-                            <input
-                                v-model="form.letter_number"
-                                class="w-full px-3 py-2 border rounded-xl"
-                                :placeholder="outgoingSequence ? `Otomatis: ${outgoingSequence.next_preview}` : 'Otomatis jika dikosongkan'"
-                            />
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-slate-600 mb-1">Sifat Surat</label>
@@ -268,6 +271,20 @@
                                 <option value="rahasia">Rahasia</option>
                             </select>
                         </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">
+                            {{ isManualOutgoingMode ? 'Nomor Surat (Mode Manual — Wajib diisi sesuai dokumen offline) *' : 'Nomor Surat (Kosongkan agar otomatis saat disetujui, atau isi manual)' }}
+                        </label>
+                        <input
+                            v-model="form.letter_number"
+                            class="w-full px-3 py-2 border rounded-xl font-mono"
+                            :placeholder="isManualOutgoingMode ? 'Contoh: 184.110.800.11.2026' : (outgoingSequence ? `Otomatis: ${outgoingSequence.next_preview}` : 'Otomatis jika dikosongkan')"
+                        />
+                        <p v-if="isManualOutgoingMode" class="text-[11px] text-amber-700 mt-1">
+                            Nomor yang Anda masukkan akan langsung dicetak pada naskah surat &amp; disinkronkan dengan file offline.
+                        </p>
                     </div>
 
                     <div>
@@ -502,6 +519,8 @@ const previewTopDate = computed(() => {
     return city ? `${city}, ${formatted}` : formatted;
 });
 
+const isManualOutgoingMode = computed(() => outgoingSequence.value?.mode === 'manual');
+
 const selectedContactLabel = computed(() => {
     const c = contacts.value.find((item) => item.id === form.contact_id);
     return c ? (c.organization || c.name) : 'Pihak Terkait';
@@ -655,6 +674,10 @@ const deleteOutgoing = async (item) => {
 const save = async (submitForApproval) => {
     if (!form.subject) {
         alert('Perihal wajib diisi.');
+        return;
+    }
+    if (submitForApproval && isManualOutgoingMode.value && !String(form.letter_number || '').trim()) {
+        alert('Mode penomoran surat keluar diset Manual. Silakan isi Nomor Surat sesuai arsip/file offline terlebih dahulu.');
         return;
     }
     if (!editingId.value && mode.value === 'upload' && !form.file) {

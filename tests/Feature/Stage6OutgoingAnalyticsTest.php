@@ -572,4 +572,68 @@ class Stage6OutgoingAnalyticsTest extends TestCase
         $this->assertStringContainsString('<strong><u>Undangan Resmi Yayasan</u></strong>', $underlinedHtml);
         $this->assertStringContainsString('Cilacap, <u>13 Jumadil Akhir 1448 H</u><br>23 November 2026 M', $underlinedHtml);
     }
+
+    public function test_outgoing_manual_vs_auto_numbering_mode(): void
+    {
+        Storage::fake('private');
+        $this->seed(DatabaseSeeder::class);
+
+        $tu = User::where('email', 'tu@surat.local')->first();
+        $pimpinan = User::where('email', 'pimpinan@surat.local')->first();
+        $tpl = LetterTemplate::where('code', 'SURAT_RESMI')->first();
+
+        // Switch outgoing numbering mode to manual
+        $this->actingAs($tu)->postJson('/api/agenda-numbers/counter', [
+            'type' => 'outgoing',
+            'mode' => 'manual',
+            'format' => 'SK/{YYYY}/{MM}/{SEQ}',
+            'last_number' => 5,
+        ])->assertOk()
+            ->assertJsonPath('data.outgoing.mode', 'manual');
+
+        $this->actingAs($tu)->getJson('/api/agenda-numbers/status')
+            ->assertOk()
+            ->assertJsonPath('data.outgoing.mode', 'manual');
+
+        // Submitting without letter_number in manual mode MUST fail cleanly
+        $this->actingAs($tu)->postJson('/api/outgoing', [
+            'subject' => 'Surat Tanpa Nomor Di Mode Manual',
+            'priority' => 'biasa',
+            'template_id' => $tpl->id,
+            'body_content' => '<p>Isi</p>',
+            'body_is_html' => true,
+            'approval_steps' => [
+                ['step_name' => 'Tanda Tangan Pimpinan', 'approver_id' => $pimpinan->id],
+            ],
+            'submit_for_approval' => true,
+        ])->assertStatus(422);
+
+        // Creating & approving WITH user-entered manual letter_number uses exact input & keeps auto counter intact
+        $manualCreate = $this->actingAs($tu)->postJson('/api/outgoing', [
+            'subject' => 'Surat Cocok Arsip Offline',
+            'letter_number' => '184.110.800.11.2026',
+            'priority' => 'penting',
+            'template_id' => $tpl->id,
+            'body_content' => '<p>Isi surat sesuai file offline.</p>',
+            'body_is_html' => true,
+            'approval_steps' => [
+                ['step_name' => 'Tanda Tangan Pimpinan', 'approver_id' => $pimpinan->id],
+            ],
+            'submit_for_approval' => true,
+        ])->assertOk();
+
+        $outId = $manualCreate->json('data.id');
+        $this->assertSame('184.110.800.11.2026', $manualCreate->json('data.letter_number'));
+        $this->assertStringContainsString('184.110.800.11.2026', (string) $manualCreate->json('data.body_html'));
+
+        $approved = $this->actingAs($pimpinan)->postJson("/api/outgoing/{$outId}/approve")
+            ->assertOk()
+            ->assertJsonPath('data.letter_number', '184.110.800.11.2026')
+            ->assertJsonPath('data.agenda_number', '184.110.800.11.2026');
+
+        $this->assertStringContainsString('184.110.800.11.2026', (string) $approved->json('data.body_html'));
+        // Auto counter must remain unchanged at 5
+        $this->actingAs($tu)->getJson('/api/agenda-numbers/status')
+            ->assertJsonPath('data.outgoing.last_number', 5);
+    }
 }

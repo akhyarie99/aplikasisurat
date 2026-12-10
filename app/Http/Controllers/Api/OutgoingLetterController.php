@@ -98,7 +98,15 @@ class OutgoingLetterController extends Controller
             'file' => ['nullable', 'file', 'mimes:pdf,doc,docx,jpg,jpeg,png', 'max:15360'],
         ]);
 
-        $letter = DB::transaction(function () use ($data, $request) {
+        $manualLetterNo = trim((string) ($data['letter_number'] ?? ''));
+        if (! empty($data['submit_for_approval']) && $this->agendaNumbers->getMode('outgoing') === 'manual' && $manualLetterNo === '') {
+            return response()->json([
+                'message' => 'Mode penomoran surat keluar diset Manual. Silakan isi Nomor Surat sesuai file/arsip offline terlebih dahulu.',
+                'errors' => ['letter_number' => ['Nomor surat wajib diisi pada mode penomoran Manual.']],
+            ], 422);
+        }
+
+        $letter = DB::transaction(function () use ($data, $request, $manualLetterNo) {
             $template = ! empty($data['template_id']) ? LetterTemplate::find($data['template_id']) : null;
             $uploadedPath = null;
             if ($request->hasFile('file')) {
@@ -113,7 +121,7 @@ class OutgoingLetterController extends Controller
 
             $letter = Correspondence::create([
                 'type' => Correspondence::TYPE_OUTGOING,
-                'letter_number' => $data['letter_number'] ?? null,
+                'letter_number' => $manualLetterNo !== '' ? $manualLetterNo : null,
                 'subject' => $data['subject'],
                 'summary' => $data['summary'] ?? null,
                 'body_content' => $data['body_content'] ?? null,
@@ -263,9 +271,13 @@ class OutgoingLetterController extends Controller
             $showFooter = $request->has('show_footer') ? $request->boolean('show_footer') : $correspondence->show_footer;
             $bodyContent = array_key_exists('body_content', $data) ? $data['body_content'] : $correspondence->body_content;
 
+            $nextLetterNo = array_key_exists('letter_number', $data)
+                ? (trim((string) $data['letter_number']) !== '' ? trim((string) $data['letter_number']) : null)
+                : $correspondence->letter_number;
+
             $correspondence->update([
                 'subject' => $data['subject'] ?? $correspondence->subject,
-                'letter_number' => array_key_exists('letter_number', $data) ? $data['letter_number'] : $correspondence->letter_number,
+                'letter_number' => $nextLetterNo,
                 'summary' => array_key_exists('summary', $data) ? $data['summary'] : $correspondence->summary,
                 'body_content' => $bodyContent,
                 'template_id' => $templateId,
@@ -448,8 +460,17 @@ class OutgoingLetterController extends Controller
             $correspondence->update(['status' => $nextStatus]);
             $this->notifyApprover($correspondence, $nextStep);
         } else {
+            if ($this->agendaNumbers->getMode('outgoing') === 'manual' && trim((string) $correspondence->letter_number) === '') {
+                return response()->json([
+                    'message' => 'Mode penomoran surat keluar diset Manual. Harap isi Nomor Surat terlebih dahulu sebelum persetujuan akhir.',
+                    'errors' => ['letter_number' => ['Nomor surat wajib diisi pada mode Manual.']],
+                ], 422);
+            }
+
             // Final approval: lock and issue official letter number + verification QR + final PDF
-            $officialNumber = $correspondence->letter_number ?: $this->agendaNumbers->nextOutgoingNumber();
+            $officialNumber = trim((string) $correspondence->letter_number) !== ''
+                ? trim((string) $correspondence->letter_number)
+                : $this->agendaNumbers->nextOutgoingNumber();
             $token = $correspondence->verification_token ?: (string) Str::uuid();
 
             $correspondence->load('contact', 'template');
@@ -637,6 +658,13 @@ class OutgoingLetterController extends Controller
 
     protected function startApprovalWorkflow(Correspondence $correspondence): JsonResponse
     {
+        if ($this->agendaNumbers->getMode('outgoing') === 'manual' && trim((string) $correspondence->letter_number) === '') {
+            return response()->json([
+                'message' => 'Mode penomoran surat keluar diset Manual. Silakan isi Nomor Surat terlebih dahulu sebelum mengajukan approval.',
+                'errors' => ['letter_number' => ['Nomor surat wajib diisi pada mode Manual.']],
+            ], 422);
+        }
+
         // Reset rejected steps to pending if re-submitting after revision
         $correspondence->approvalSteps()->where('status', ApprovalStep::STATUS_REJECTED)->update([
             'status' => ApprovalStep::STATUS_PENDING,

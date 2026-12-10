@@ -14,6 +14,8 @@ class SystemSettingSeeder extends Seeder
         SystemSetting::setValue('wa_crm_base_url', 'https://crm.waresponder.com/api/v1', 'wa');
         SystemSetting::setValue('wa_crm_api_key', '', 'wa');
         SystemSetting::setValue('wa_crm_daily_group_jid', '', 'wa');
+        SystemSetting::setValue('agenda_mode_incoming', 'auto', 'agenda');
+        SystemSetting::setValue('agenda_mode_outgoing', 'auto', 'agenda');
         SystemSetting::setValue('agenda_format_incoming', 'AG-SM/{YYYY}/{MM}/{SEQ}', 'agenda');
         SystemSetting::setValue('agenda_format_outgoing', 'SK/{YYYY}/{MM}/{SEQ}', 'agenda');
         SystemSetting::setValue('sla_rules', [

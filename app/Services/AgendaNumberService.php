@@ -24,6 +24,14 @@ class AgendaNumberService
         return $this->generate('outgoing', $format, $date ?? now());
     }
 
+    public function getMode(string $prefix): string
+    {
+        $key = $prefix === 'outgoing' ? 'agenda_mode_outgoing' : 'agenda_mode_incoming';
+        $mode = (string) SystemSetting::getValue($key, 'auto');
+
+        return $mode === 'manual' ? 'manual' : 'auto';
+    }
+
     public function getFormat(string $prefix): string
     {
         if ($prefix === 'outgoing') {
@@ -100,6 +108,7 @@ class AgendaNumberService
 
         return [
             'sequence_key' => $sequenceKey,
+            'mode' => $this->getMode($prefix),
             'format' => $format,
             'last_number' => $lastNumber,
             'last_formatted' => $lastNumber > 0 ? $this->formatNumber($format, $lastNumber, $date) : null,

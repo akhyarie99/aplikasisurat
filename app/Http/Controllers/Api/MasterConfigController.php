@@ -354,9 +354,15 @@ class MasterConfigController extends Controller
     {
         $data = $request->validate([
             'type' => ['required', 'in:incoming,outgoing'],
+            'mode' => ['nullable', 'in:auto,manual'],
             'last_number' => ['required', 'integer', 'min:0', 'max:999999'],
             'format' => ['nullable', 'string', 'max:120'],
         ]);
+
+        if (! empty($data['mode'])) {
+            $modeKey = $data['type'] === 'outgoing' ? 'agenda_mode_outgoing' : 'agenda_mode_incoming';
+            SystemSetting::setValue($modeKey, $data['mode'], 'agenda');
+        }
 
         if (! empty($data['format'])) {
             $settingKey = $data['type'] === 'outgoing' ? 'agenda_format_outgoing' : 'agenda_format_incoming';
@@ -367,6 +373,7 @@ class MasterConfigController extends Controller
         $sequenceModel = AgendaSequence::where('sequence_key', $updated['sequence_key'])->first();
         AuditService::log('agenda_counter.updated', $sequenceModel, null, [
             'type' => $data['type'],
+            'mode' => $updated['mode'],
             'last_number' => (int) $data['last_number'],
             'sequence_key' => $updated['sequence_key'],
         ]);

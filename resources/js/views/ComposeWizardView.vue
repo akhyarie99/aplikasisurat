@@ -90,9 +90,19 @@
                     </div>
                 </div>
 
-                <div v-if="selectedType === 'incoming_scan'">
-                    <label class="block text-xs font-medium text-slate-600 mb-1">No. Surat Asal</label>
-                    <input v-model="form.letter_number" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl" placeholder="005/INSTANSI/XII/2026" />
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">
+                        {{
+                            selectedType === 'incoming_scan'
+                                ? 'No. Surat Asal'
+                                : (outgoingMode === 'manual' ? 'Nomor Surat Keluar (Mode Manual) *' : 'Nomor Surat Keluar (Opsional — Otomatis bila kosong)')
+                        }}
+                    </label>
+                    <input
+                        v-model="form.letter_number"
+                        class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl font-mono"
+                        :placeholder="selectedType === 'incoming_scan' ? '005/INSTANSI/XII/2026' : (outgoingMode === 'manual' ? 'Contoh: 184.110.800.11.2026' : 'Kosongkan untuk nomor otomatis')"
+                    />
                 </div>
 
                 <div>
@@ -175,6 +185,7 @@ const router = useRouter();
 const step = ref(1);
 const contacts = ref([]);
 const templates = ref([]);
+const outgoingMode = ref('auto');
 const showScanner = ref(false);
 const saving = ref(false);
 
@@ -228,6 +239,11 @@ const submitLetter = async (submitNow) => {
             }
             router.push('/incoming');
         } else {
+            if (submitNow && outgoingMode.value === 'manual' && !String(form.letter_number || '').trim()) {
+                alert('Mode penomoran surat keluar diset Manual. Silakan isi Nomor Surat terlebih dahulu.');
+                saving.value = false;
+                return;
+            }
             const tpl = selectedType.value === 'undangan'
                 ? templates.value.find((t) => t.code === 'SURAT_UNDANGAN')
                 : templates.value[0];
@@ -235,6 +251,7 @@ const submitLetter = async (submitNow) => {
             const fd = new FormData();
             fd.append('subject', form.subject);
             fd.append('priority', form.priority);
+            if (form.letter_number) fd.append('letter_number', form.letter_number);
             if (form.contact_id) fd.append('contact_id', form.contact_id);
             if (form.file) {
                 fd.append('file', form.file);
@@ -256,8 +273,13 @@ const submitLetter = async (submitNow) => {
 };
 
 onMounted(async () => {
-    const [c, t] = await Promise.all([api.get('/contacts'), api.get('/templates')]);
+    const [c, t, seqRes] = await Promise.all([
+        api.get('/contacts'),
+        api.get('/templates'),
+        api.get('/agenda-numbers/status').catch(() => ({ data: { data: null } })),
+    ]);
     contacts.value = c.data.data;
     templates.value = t.data.data;
+    outgoingMode.value = seqRes.data?.data?.outgoing?.mode || 'auto';
 });
 </script>

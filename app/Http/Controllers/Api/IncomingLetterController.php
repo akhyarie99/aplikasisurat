@@ -111,6 +111,7 @@ class IncomingLetterController extends Controller
 
         $correspondence = Correspondence::create([
             'type' => Correspondence::TYPE_INCOMING,
+            'agenda_number' => isset($data['agenda_number']) && trim((string) $data['agenda_number']) !== '' ? trim((string) $data['agenda_number']) : null,
             'letter_number' => $data['letter_number'] ?? null,
             'subject' => $data['subject'],
             'summary' => $data['summary'] ?? null,
@@ -202,6 +203,11 @@ class IncomingLetterController extends Controller
             $data['sla_due_at'] = $this->calculateDefaultSla($data['priority']);
         }
 
+        if (array_key_exists('agenda_number', $data)) {
+            $trimmedAgenda = trim((string) $data['agenda_number']);
+            $data['agenda_number'] = $trimmedAgenda !== '' ? $trimmedAgenda : null;
+        }
+
         $correspondence->update($data);
 
         if (is_array($watcherUnitIds)) {
@@ -223,8 +229,15 @@ class IncomingLetterController extends Controller
             return response()->json(['message' => 'Surat sudah diajukan sebelumnya.'], 422);
         }
 
+        if ($this->agendaNumbers->getMode('incoming') === 'manual' && trim((string) $correspondence->agenda_number) === '') {
+            return response()->json([
+                'message' => 'Mode penomoran agenda surat masuk diset Manual. Silakan isi Nomor Agenda terlebih dahulu sebelum mengajukan ke Pimpinan.',
+                'errors' => ['agenda_number' => ['Nomor Agenda wajib diisi pada mode Manual.']],
+            ], 422);
+        }
+
         $old = $correspondence->toArray();
-        $agendaNumber = $correspondence->agenda_number ?: $this->agendaNumbers->nextIncomingNumber();
+        $agendaNumber = trim((string) $correspondence->agenda_number) ?: $this->agendaNumbers->nextIncomingNumber();
 
         $correspondence->update([
             'agenda_number' => $agendaNumber,
@@ -298,6 +311,7 @@ class IncomingLetterController extends Controller
     protected function validatePayload(Request $request, bool $isCreate): array
     {
         return $request->validate([
+            'agenda_number' => ['nullable', 'string', 'max:150'],
             'letter_number' => ['nullable', 'string', 'max:150'],
             'subject' => [$isCreate ? 'required' : 'sometimes', 'required', 'string', 'max:255'],
             'summary' => ['nullable', 'string'],

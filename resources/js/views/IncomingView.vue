@@ -207,12 +207,21 @@
                         </span>
                     </div>
                     <div>
-                        <span class="text-slate-600">No. Agenda Otomatis Berikutnya:</span>
-                        <span class="ml-1 font-mono font-bold text-emerald-700">{{ incomingSeq.next_preview }}</span>
+                        <span class="text-slate-600">{{ incomingSeq.mode === 'manual' ? 'Penomoran Agenda:' : 'No. Agenda Otomatis Berikutnya:' }}</span>
+                        <span v-if="incomingSeq.mode === 'manual'" class="ml-1 font-semibold text-amber-800">Mode Manual (Input User)</span>
+                        <span v-else class="ml-1 font-mono font-bold text-emerald-700">{{ incomingSeq.next_preview }}</span>
                     </div>
                 </div>
 
                 <div class="grid sm:grid-cols-2 gap-3 text-sm">
+                    <div v-if="incomingSeq?.mode === 'manual'" class="sm:col-span-2">
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Nomor Agenda Masuk (Mode Manual) *</label>
+                        <input
+                            v-model="form.agenda_number"
+                            class="w-full px-3 py-2 border border-amber-300 rounded-xl font-mono"
+                            placeholder="Contoh: AG-SM/2026/12/0015"
+                        />
+                    </div>
                     <div>
                         <label class="block text-xs font-medium text-slate-600 mb-1">Nomor Surat Asal (Dari Pengirim)</label>
                         <input
@@ -438,6 +447,7 @@ const cardIconFg = (idx) => ['text-sky-600', 'text-emerald-600', 'text-amber-600
 
 const form = reactive({
     id: null,
+    agenda_number: '',
     letter_number: '',
     subject: '',
     summary: '',
@@ -509,6 +519,7 @@ const openForm = (item = null) => {
     if (item) {
         Object.assign(form, {
             id: item.id,
+            agenda_number: item.agenda_number || '',
             letter_number: item.letter_number || '',
             subject: item.subject,
             summary: item.summary || '',
@@ -523,6 +534,7 @@ const openForm = (item = null) => {
     } else {
         Object.assign(form, {
             id: null,
+            agenda_number: '',
             letter_number: '',
             subject: '',
             summary: '',
@@ -551,6 +563,7 @@ const saveLetter = async (submitAfter) => {
     saving.value = true;
     try {
         const fd = new FormData();
+        if (form.agenda_number) fd.append('agenda_number', form.agenda_number);
         if (form.letter_number) fd.append('letter_number', form.letter_number);
         fd.append('subject', form.subject);
         if (form.summary) fd.append('summary', form.summary);
